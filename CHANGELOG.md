@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.0] - 2026-04-07
+
+### Added
+- IndexedDB v2 schema with evaluations and settings_sync stores for SW communication
+- Service worker persists evaluation results to IndexedDB after background checks
+- Service worker posts EVALUATIONS_UPDATED messages to active foreground clients
+- Foreground app listens for SW messages and merges evaluation results into Zustand store
+- Alert store enriches IDB-saved alerts with metric_label and unit for SW notifications
+- Settings store syncs notifications_enabled preference to IndexedDB for SW access
+- Variable font loading (Montserrat wght@100..900, Nunito wght@200..1000)
+
+### Fixed
+- SW notification format now matches spec (includes metric label, current value, unit, and mean)
+- SW deduplicates daily alert checks to prevent duplicate notifications
+- SW respects notifications_enabled setting before sending browser notifications
+- SW updates last_background_check timestamp in IndexedDB after checks
+- Foreground toast notifications now show human-readable metric label instead of raw metric_id
+- Foreground alert runner checks notifications_enabled setting before sending notifications
+- Foreground browser notifications now include app icon (/assets/logo192.png)
+
 ## [0.2.2] - 2026-04-07
 
 ### Fixed

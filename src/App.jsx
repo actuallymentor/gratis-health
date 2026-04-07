@@ -10,7 +10,7 @@ import NavBar from './components/atoms/NavBar.jsx'
 import { use_provider_store } from './stores/provider_store.js'
 import { use_alert_store } from './stores/alert_store.js'
 import { use_settings_store } from './stores/settings_store.js'
-import { open_db, prune_old_data } from './modules/storage/indexed_db.js'
+import { open_db, prune_old_data, load_evaluations_from_idb, load_setting_from_idb } from './modules/storage/indexed_db.js'
 import { use_alert_scheduler } from './hooks/use_alert_scheduler.js'
 import { get_all_providers } from './modules/providers/registry.js'
 
@@ -63,6 +63,35 @@ function AppContent() {
             const retention_days = Math.max( max_lookback + 30, 120 )
             prune_old_data( retention_days )
         } )
+
+    }, [] )
+
+    // Listen for evaluation updates from the service worker
+    useEffect( () => {
+
+        const handle_sw_message = async ( event ) => {
+
+            if( event.data?.type !== `EVALUATIONS_UPDATED` ) return
+
+            // Merge evaluation results written by the SW into the Zustand store
+            try {
+                const idb_evals = await load_evaluations_from_idb()
+                const evals_map = Object.fromEntries( idb_evals.map( e => [ e.alert_id, e ] ) )
+                use_alert_store.getState().merge_evaluations( evals_map )
+            } catch { /* non-critical */ }
+
+            // Sync last_background_check timestamp from IDB
+            try {
+                const last_check = await load_setting_from_idb( `last_background_check` )
+                if( last_check ) {
+                    use_settings_store.getState().update_setting( `last_background_check`, last_check )
+                }
+            } catch { /* non-critical */ }
+
+        }
+
+        navigator.serviceWorker?.addEventListener( `message`, handle_sw_message )
+        return () => navigator.serviceWorker?.removeEventListener( `message`, handle_sw_message )
 
     }, [] )
 

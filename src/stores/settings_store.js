@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { log } from 'mentie'
 import { get_local, set_local } from '../modules/storage/local_storage.js'
+import { save_setting_to_idb } from '../modules/storage/indexed_db.js'
 
 const STORAGE_KEY = `settings`
 
@@ -18,13 +19,16 @@ export const use_settings_store = create( ( set, get ) => ( {
     ...DEFAULT_SETTINGS,
 
     /**
-     * Hydrate settings from localStorage
+     * Hydrate settings from localStorage and sync notification pref to IDB for SW access
      */
     load_settings: () => {
         const stored = get_local( STORAGE_KEY ) || {}
         const merged = { ...DEFAULT_SETTINGS, ...stored }
         log.debug( `Settings loaded` )
         set( merged )
+
+        // Sync notifications_enabled to IndexedDB so the service worker can read it
+        save_setting_to_idb( `notifications_enabled`, merged.notifications_enabled ).catch( () => {} )
     },
 
     /**
@@ -42,6 +46,11 @@ export const use_settings_store = create( ( set, get ) => ( {
             Object.entries( state ).filter( ( [ k ] ) => typeof state[ k ] !== `function` )
         )
         set_local( STORAGE_KEY, settings )
+
+        // Sync notification preference to IDB for service worker access
+        if( key === `notifications_enabled` ) {
+            save_setting_to_idb( `notifications_enabled`, value ).catch( () => {} )
+        }
 
     },
 

@@ -2,7 +2,7 @@ import { openDB } from 'idb'
 import { log } from 'mentie'
 
 const DB_NAME = `gratis_health_db`
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 // Cached database handle
 let db_instance = null
@@ -16,19 +16,26 @@ export const open_db = async () => {
     if( db_instance ) return db_instance
 
     db_instance = await openDB( DB_NAME, DB_VERSION, {
-        upgrade( db ) {
+        upgrade( db, oldVersion ) {
 
-            // Metric data store — historical biometric data points
-            if( !db.objectStoreNames.contains( `metric_data` ) ) {
+            // v1: metric data + alerts stores
+            if( oldVersion < 1 ) {
+
                 const metric_store = db.createObjectStore( `metric_data`, { keyPath: `id` } )
                 metric_store.createIndex( `by_provider_metric`, [ `provider_id`, `metric_id` ] )
                 metric_store.createIndex( `by_timestamp`, `timestamp` )
                 metric_store.createIndex( `by_provider_metric_time`, [ `provider_id`, `metric_id`, `timestamp` ] )
+
+                db.createObjectStore( `alerts`, { keyPath: `id` } )
+
             }
 
-            // Alerts store — for service worker access (SW can't read localStorage)
-            if( !db.objectStoreNames.contains( `alerts` ) ) {
-                db.createObjectStore( `alerts`, { keyPath: `id` } )
+            // v2: evaluations + settings sync for service worker communication
+            if( oldVersion < 2 ) {
+
+                db.createObjectStore( `evaluations`, { keyPath: `alert_id` } )
+                db.createObjectStore( `settings_sync`, { keyPath: `key` } )
+
             }
 
         },
@@ -155,5 +162,53 @@ export const load_alerts_from_idb = async () => {
 
     const db = await open_db()
     return db.getAll( `alerts` )
+
+}
+
+/**
+ * Save an evaluation result to IndexedDB (for service worker communication)
+ * @param {string} alert_id
+ * @param {Object} result - Evaluation result (status, z_score, mean, std_dev, current_value, checked_at)
+ */
+export const save_evaluation_to_idb = async ( alert_id, result ) => {
+
+    const db = await open_db()
+    await db.put( `evaluations`, { alert_id, ...result } )
+
+}
+
+/**
+ * Load all evaluation results from IndexedDB
+ * @returns {Promise<Array<Object>>} Array of evaluation records
+ */
+export const load_evaluations_from_idb = async () => {
+
+    const db = await open_db()
+    return db.getAll( `evaluations` )
+
+}
+
+/**
+ * Save a setting to IndexedDB for service worker access
+ * @param {string} key - Setting key
+ * @param {*} value - Setting value
+ */
+export const save_setting_to_idb = async ( key, value ) => {
+
+    const db = await open_db()
+    await db.put( `settings_sync`, { key, value } )
+
+}
+
+/**
+ * Load a setting from IndexedDB
+ * @param {string} key - Setting key
+ * @returns {Promise<*>} The setting value, or undefined if not found
+ */
+export const load_setting_from_idb = async ( key ) => {
+
+    const db = await open_db()
+    const record = await db.get( `settings_sync`, key )
+    return record?.value
 
 }

@@ -4,6 +4,7 @@ import { get_local } from '../storage/local_storage.js'
 import { query_metric_range, store_metric_points, get_latest_metric_point } from '../storage/indexed_db.js'
 import { evaluate_alert } from './evaluate.js'
 import { send_notification } from '../notifications/index.js'
+import { use_settings_store } from '../../stores/settings_store.js'
 
 /**
  * Format a date as YYYY-MM-DD
@@ -99,8 +100,10 @@ export const run_alert_check = async ( alert ) => {
         // Evaluate the alert
         const result = evaluate_alert( { threshold_sigma }, history_values, current_value )
 
-        // Fire notification if alert triggered
-        if( result.status === `red` ) {
+        // Fire notification if alert triggered and notifications are enabled
+        const { notifications_enabled } = use_settings_store.getState()
+
+        if( result.status === `red` && notifications_enabled ) {
 
             const metric_def = provider.metrics.find( m => m.id === metric_id )
             const metric_label = metric_def?.label || metric_id
@@ -110,6 +113,7 @@ export const run_alert_check = async ( alert ) => {
             send_notification( {
                 title: `${ metric_label } Alert`,
                 body: `Your ${ metric_label } is ${ current_value }${ unit }, which is ${ result.z_score.toFixed( 1 ) } standard deviations ${ direction } your ${ lookback_days }-day mean of ${ result.mean.toFixed( 1 ) }${ unit }.`,
+                icon: `/assets/logo192.png`,
             } )
 
         }

@@ -5,6 +5,7 @@ import { use_alert_store } from '../stores/alert_store.js'
 import { use_settings_store } from '../stores/settings_store.js'
 import { get_due_alerts } from '../modules/alerts/scheduler.js'
 import { run_alert_check } from '../modules/alerts/runner.js'
+import { get_all_metrics } from '../modules/providers/registry.js'
 
 // Check interval: 60 seconds
 const CHECK_INTERVAL_MS = 60_000
@@ -39,8 +40,12 @@ export const use_alert_scheduler = () => {
 
                 // Show in-app toast for red alerts when the page is visible
                 if( result.status === `red` && document.visibilityState === `visible` ) {
+                    const all_metrics = get_all_metrics()
+                    const metric_def = all_metrics.find( m => m.id === alert.metric_id && m.provider_id === alert.provider_id )
+                    const metric_label = metric_def?.label || alert.metric_id
+
                     toast.error(
-                        `Alert triggered: ${ alert.metric_id } is ${ result.z_score.toFixed( 1 ) }σ from its mean`,
+                        `Alert triggered: ${ metric_label } is ${ result.z_score.toFixed( 1 ) }σ from its mean`,
                         { duration: 8000 }
                     )
                 }

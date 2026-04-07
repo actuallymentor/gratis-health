@@ -12,18 +12,18 @@ describe( `alert_store`, () => {
 
     describe( `load_alerts`, () => {
 
-        it( `loads empty array when no stored alerts`, () => {
-            use_alert_store.getState().load_alerts()
+        it( `loads empty array when no stored alerts`, async () => {
+            await use_alert_store.getState().load_alerts()
             expect( use_alert_store.getState().alerts ).toEqual( [] )
         } )
 
-        it( `loads alerts and evaluations from localStorage`, () => {
+        it( `loads alerts and evaluations from localStorage`, async () => {
             const stored_alerts = [ { id: `a1`, metric_id: `hrv`, enabled: true } ]
             const stored_evals = { a1: { status: `green`, z_score: 0.5 } }
             localStorage.setItem( `ghm_alerts`, JSON.stringify( stored_alerts ) )
             localStorage.setItem( `ghm_evaluations`, JSON.stringify( stored_evals ) )
 
-            use_alert_store.getState().load_alerts()
+            await use_alert_store.getState().load_alerts()
             expect( use_alert_store.getState().alerts ).toEqual( stored_alerts )
             expect( use_alert_store.getState().evaluations ).toEqual( stored_evals )
         } )

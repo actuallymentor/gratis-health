@@ -2,19 +2,37 @@ import { create } from 'zustand'
 import { v4 as uuid } from 'uuid'
 import { log } from 'mentie'
 import { get_local, set_local } from '../modules/storage/local_storage.js'
-import { save_alerts_to_idb } from '../modules/storage/indexed_db.js'
+import { save_alerts_to_idb, load_evaluations_from_idb } from '../modules/storage/indexed_db.js'
+import { get_all_metrics } from '../modules/providers/registry.js'
 
 const STORAGE_KEY = `alerts`
 const EVALUATIONS_KEY = `evaluations`
 
 /**
  * Persist alerts to both localStorage (fast reads) and IndexedDB (service worker access)
+ * The IDB copy is enriched with metric_label and unit so the SW can produce readable notifications
  * @param {Object[]} alerts
  */
 const persist_alerts = ( alerts ) => {
+
     set_local( STORAGE_KEY, alerts )
+
+    // Enrich alerts with metric metadata for service worker (can't import provider registry)
+    const all_metrics = get_all_metrics()
+    const enriched = alerts.map( alert => {
+        const metric_def = all_metrics.find(
+            m => m.id === alert.metric_id && m.provider_id === alert.provider_id
+        )
+        return {
+            ...alert,
+            metric_label: metric_def?.label || alert.metric_id,
+            unit: metric_def?.unit || ``,
+        }
+    } )
+
     // IndexedDB write is async — fire and forget, errors are logged internally
-    save_alerts_to_idb( alerts ).catch( () => {} )
+    save_alerts_to_idb( enriched ).catch( () => {} )
+
 }
 
 /**
@@ -29,13 +47,27 @@ export const use_alert_store = create( ( set, get ) => ( {
     evaluations: {},
 
     /**
-     * Hydrate alerts and evaluations from localStorage
+     * Hydrate alerts and evaluations from localStorage, merging any SW-written IDB evaluations
      */
-    load_alerts: () => {
+    load_alerts: async () => {
+
         const stored = get_local( STORAGE_KEY ) || []
         const stored_evals = get_local( EVALUATIONS_KEY ) || {}
+
+        // Merge evaluations from IndexedDB (service worker may have written there)
+        try {
+            const idb_evals = await load_evaluations_from_idb()
+            for( const e of idb_evals ) {
+                const existing = stored_evals[ e.alert_id ]
+                if( !existing || e.checked_at > existing.checked_at ) {
+                    stored_evals[ e.alert_id ] = e
+                }
+            }
+        } catch { /* IDB may not be available in tests */ }
+
         log.debug( `Loaded ${ stored.length } alert(s) from storage` )
         set( { alerts: stored, evaluations: stored_evals } )
+
     },
 
     /**
@@ -120,6 +152,31 @@ export const use_alert_store = create( ( set, get ) => ( {
         }
         set( { evaluations } )
         set_local( EVALUATIONS_KEY, evaluations )
+    },
+
+    /**
+     * Merge evaluation results from IndexedDB (written by service worker)
+     * Keeps the newer checked_at when both exist
+     * @param {Object} incoming - Map of alert_id -> evaluation result
+     */
+    merge_evaluations: ( incoming ) => {
+
+        const current = { ...get().evaluations }
+        let changed = false
+
+        for( const [ alert_id, result ] of Object.entries( incoming ) ) {
+            const existing = current[ alert_id ]
+            if( !existing || result.checked_at > existing.checked_at ) {
+                current[ alert_id ] = result
+                changed = true
+            }
+        }
+
+        if( changed ) {
+            set( { evaluations: current } )
+            set_local( EVALUATIONS_KEY, current )
+        }
+
     },
 
 } ) )

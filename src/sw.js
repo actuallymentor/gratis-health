@@ -18,7 +18,7 @@ precacheAndRoute( self.__WB_MANIFEST )
 // ==============================
 
 const DB_NAME = `gratis_health_db`
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 const open_db = () => new Promise( ( resolve, reject ) => {
     const request = indexedDB.open( DB_NAME, DB_VERSION )
@@ -26,14 +26,21 @@ const open_db = () => new Promise( ( resolve, reject ) => {
     request.onsuccess = () => resolve( request.result )
     request.onupgradeneeded = ( event ) => {
         const db = event.target.result
-        if( !db.objectStoreNames.contains( `metric_data` ) ) {
+        const old_version = event.oldVersion
+
+        // v1: metric data + alerts
+        if( old_version < 1 ) {
             const store = db.createObjectStore( `metric_data`, { keyPath: `id` } )
             store.createIndex( `by_provider_metric`, [ `provider_id`, `metric_id` ] )
             store.createIndex( `by_timestamp`, `timestamp` )
             store.createIndex( `by_provider_metric_time`, [ `provider_id`, `metric_id`, `timestamp` ] )
-        }
-        if( !db.objectStoreNames.contains( `alerts` ) ) {
             db.createObjectStore( `alerts`, { keyPath: `id` } )
+        }
+
+        // v2: evaluations + settings sync
+        if( old_version < 2 ) {
+            db.createObjectStore( `evaluations`, { keyPath: `alert_id` } )
+            db.createObjectStore( `settings_sync`, { keyPath: `key` } )
         }
     }
 } )
@@ -59,6 +66,47 @@ const query_metric_range = async ( provider_id, metric_id, start_ts, end_ts ) =>
         )
         const request = index.getAll( range )
         request.onsuccess = () => resolve( request.result.sort( ( a, b ) => a.timestamp - b.timestamp ) )
+        request.onerror = () => reject( request.error )
+    } )
+}
+
+
+const load_evaluations_sw = async () => {
+    const db = await open_db()
+    return new Promise( ( resolve, reject ) => {
+        const tx = db.transaction( `evaluations`, `readonly` )
+        const request = tx.objectStore( `evaluations` ).getAll()
+        request.onsuccess = () => resolve( request.result )
+        request.onerror = () => reject( request.error )
+    } )
+}
+
+const save_evaluation_sw = async ( alert_id, result ) => {
+    const db = await open_db()
+    return new Promise( ( resolve, reject ) => {
+        const tx = db.transaction( `evaluations`, `readwrite` )
+        const request = tx.objectStore( `evaluations` ).put( { alert_id, ...result } )
+        request.onsuccess = () => resolve()
+        request.onerror = () => reject( request.error )
+    } )
+}
+
+const load_setting_sw = async ( key ) => {
+    const db = await open_db()
+    return new Promise( ( resolve, reject ) => {
+        const tx = db.transaction( `settings_sync`, `readonly` )
+        const request = tx.objectStore( `settings_sync` ).get( key )
+        request.onsuccess = () => resolve( request.result?.value )
+        request.onerror = () => reject( request.error )
+    } )
+}
+
+const save_setting_sw = async ( key, value ) => {
+    const db = await open_db()
+    return new Promise( ( resolve, reject ) => {
+        const tx = db.transaction( `settings_sync`, `readwrite` )
+        const request = tx.objectStore( `settings_sync` ).put( { key, value } )
+        request.onsuccess = () => resolve()
         request.onerror = () => reject( request.error )
     } )
 }
@@ -118,6 +166,23 @@ const check_alerts_background = async () => {
         const now = new Date()
         const today_start = new Date( now )
         today_start.setHours( 0, 0, 0, 0 )
+        const today_start_ts = today_start.getTime()
+
+        // Load existing evaluations for deduplication
+        let eval_map = {}
+        try {
+            const existing_evals = await load_evaluations_sw()
+            eval_map = Object.fromEntries( existing_evals.map( e => [ e.alert_id, e ] ) )
+        } catch { /* first run — no evaluations yet */ }
+
+        // Check if user has disabled notifications
+        let notifications_enabled = true
+        try {
+            const setting = await load_setting_sw( `notifications_enabled` )
+            if( setting === false ) notifications_enabled = false
+        } catch { /* default to enabled */ }
+
+        let any_checked = false
 
         for( const alert of enabled ) {
 
@@ -127,6 +192,10 @@ const check_alerts_background = async () => {
             check_time.setHours( hours, minutes, 0, 0 )
 
             if( now < check_time ) continue
+
+            // Skip if already evaluated today (prevents duplicate notifications)
+            const existing = eval_map[ alert.id ]
+            if( existing?.checked_at > today_start_ts ) continue
 
             // Query historical data from IndexedDB
             const end_ts = now.getTime()
@@ -141,17 +210,41 @@ const check_alerts_background = async () => {
             const values = history.map( p => p.value )
             const current_value = values[ values.length - 1 ]
             const result = evaluate_alert_sw( alert.threshold_sigma, values, current_value )
+            const checked_at = Date.now()
 
-            // Fire notification if alert triggered
-            if( result.status === `red` ) {
+            // Persist evaluation result to IndexedDB
+            try {
+                await save_evaluation_sw( alert.id, { ...result, checked_at } )
+            } catch { /* non-critical */ }
+
+            any_checked = true
+
+            // Fire notification if alert triggered and notifications are enabled
+            if( result.status === `red` && notifications_enabled ) {
                 const direction = current_value > result.mean ? `above` : `below`
-                self.registration.showNotification( `Health Alert`, {
-                    body: `${ alert.metric_id } is ${ result.z_score.toFixed( 1 ) } standard deviations ${ direction } its ${ alert.lookback_days }-day mean.`,
+                const label = alert.metric_label || alert.metric_id
+                const unit = alert.unit || ``
+
+                self.registration.showNotification( `${ label } Alert`, {
+                    body: `Your ${ label } is ${ current_value }${ unit }, which is ${ result.z_score.toFixed( 1 ) } standard deviations ${ direction } your ${ alert.lookback_days }-day mean of ${ result.mean.toFixed( 1 ) }${ unit }.`,
                     icon: `/assets/logo192.png`,
                     tag: `alert-${ alert.id }`,
                 } )
             }
 
+        }
+
+        // Update last background check timestamp
+        if( any_checked ) {
+            try {
+                await save_setting_sw( `last_background_check`, Date.now() )
+            } catch { /* non-critical */ }
+
+            // Notify active clients so the foreground app can refresh its state
+            const clients = await self.clients.matchAll( { type: `window` } )
+            for( const client of clients ) {
+                client.postMessage( { type: `EVALUATIONS_UPDATED` } )
+            }
         }
 
     } catch ( error ) {
