@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.3] - 2026-04-07
+
+### Added
+- 82 new tests across 7 new test files (254 total)
+- Test coverage for DashboardPage, AlertCard, MetricTile, SettingsPage, ProviderCard, Sparkline, use_alert_scheduler
+
+### Fixed
+- foreground evaluations now persisted to IndexedDB (prevents duplicate SW notifications)
+- storage barrel export missing save_evaluation_to_idb, load_evaluations_from_idb, save_setting_to_idb, load_setting_from_idb
+- sparkline color now reflects alert status (green/orange/red/grey) instead of always accent
+- AlertCard toggle touch target expanded to 44x44px (was 44x24px)
+- in-app toast now matches spec notification format (includes value, unit, direction, mean)
+
 ## [0.3.2] - 2026-04-07
 
 ### Fixed

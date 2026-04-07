@@ -43,9 +43,11 @@ export const use_alert_scheduler = () => {
                     const all_metrics = get_all_metrics()
                     const metric_def = all_metrics.find( m => m.id === alert.metric_id && m.provider_id === alert.provider_id )
                     const metric_label = metric_def?.label || alert.metric_id
+                    const unit = metric_def?.unit || ``
+                    const direction = result.current_value > result.mean ? `above` : `below`
 
                     toast.error(
-                        `Alert triggered: ${ metric_label } is ${ result.z_score.toFixed( 1 ) }σ from its mean`,
+                        `${ metric_label } Alert — Your ${ metric_label } is ${ result.current_value }${ unit }, which is ${ result.z_score.toFixed( 1 ) } standard deviations ${ direction } your ${ alert.lookback_days }-day mean of ${ result.mean.toFixed( 1 ) }${ unit }.`,
                         { duration: 8000 }
                     )
                 }

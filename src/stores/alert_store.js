@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { v4 as uuid } from 'uuid'
 import { log } from 'mentie'
 import { get_local, set_local } from '../modules/storage/local_storage.js'
-import { save_alerts_to_idb, load_evaluations_from_idb } from '../modules/storage/indexed_db.js'
+import { save_alerts_to_idb, load_evaluations_from_idb, save_evaluation_to_idb } from '../modules/storage/indexed_db.js'
 import { get_all_metrics } from '../modules/providers/registry.js'
 
 const STORAGE_KEY = `alerts`
@@ -152,6 +152,9 @@ export const use_alert_store = create( ( set, get ) => ( {
         }
         set( { evaluations } )
         set_local( EVALUATIONS_KEY, evaluations )
+
+        // Also persist to IndexedDB so the service worker sees it (prevents duplicate checks)
+        save_evaluation_to_idb( alert_id, result ).catch( () => {} )
     },
 
     /**

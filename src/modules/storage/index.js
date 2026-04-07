@@ -7,4 +7,8 @@ export {
     prune_old_data,
     save_alerts_to_idb,
     load_alerts_from_idb,
+    save_evaluation_to_idb,
+    load_evaluations_from_idb,
+    save_setting_to_idb,
+    load_setting_from_idb,
 } from './indexed_db.js'

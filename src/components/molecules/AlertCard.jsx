@@ -37,18 +37,32 @@ const Actions = styled.div`
 
 const ToggleButton = styled.button`
     width: 44px;
-    height: 24px;
-    border-radius: 12px;
+    height: 44px;
     border: none;
-    background: ${ ( { $active } ) => $active ? `var(--color-accent)` : `var(--color-border)` };
+    background: transparent;
     position: relative;
     cursor: pointer;
-    transition: background 0.2s ease-out;
 
+    /* Visible toggle track — centered vertically within the 44px touch target */
+    &::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 0;
+        transform: translateY(-50%);
+        width: 44px;
+        height: 24px;
+        border-radius: 12px;
+        background: ${ ( { $active } ) => $active ? `var(--color-accent)` : `var(--color-border)` };
+        transition: background 0.2s ease-out;
+    }
+
+    /* Toggle knob */
     &::after {
         content: '';
         position: absolute;
-        top: 3px;
+        top: 50%;
+        transform: translateY(-50%);
         left: ${ ( { $active } ) => $active ? `23px` : `3px` };
         width: 18px;
         height: 18px;

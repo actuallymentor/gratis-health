@@ -40,6 +40,14 @@ const Footer = styled.div`
     color: var(--color-text-muted);
 `
 
+// Map alert status to the solid status color for sparkline rendering
+const STATUS_COLORS = {
+    green: `var(--status-green)`,
+    orange: `var(--status-orange)`,
+    red: `var(--status-red)`,
+    grey: `var(--status-grey)`,
+}
+
 /**
  * Dashboard tile showing a metric's current value, sparkline, and status
  * @param {Object} props
@@ -105,12 +113,13 @@ export default function MetricTile( {
             { unit && <Unit>{ unit }</Unit> }
         </Value>
 
-        { /* Sparkline chart */ }
+        { /* Sparkline chart — color reflects alert status */ }
         { data_points.length > 1 && <Sparkline
             data_points={ data_points }
             mean={ mean }
             std_dev={ std_dev }
             threshold_sigma={ threshold_sigma }
+            color={ STATUS_COLORS[ status ] || STATUS_COLORS.grey }
         /> }
 
         { /* Footer with z-score, data freshness, and last checked time */ }
