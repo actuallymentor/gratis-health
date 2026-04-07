@@ -1,0 +1,147 @@
+/* ==============================
+   Design Tokens
+   ============================== */
+
+:root {
+
+    /* Colors */
+    --color-accent: #7ec0d0;
+    --color-accent-hover: #6ab0c0;
+    --color-bg: #0f0f0f;
+    --color-surface: #1a1a1a;
+    --color-surface-raised: #242424;
+    --color-text: #e0e0e0;
+    --color-text-muted: #888;
+    --color-border: #333;
+
+    /* Status colors — backgrounds */
+    --status-green-bg: hsla(145, 50%, 40%, 0.15);
+    --status-orange-bg: hsla(35, 80%, 50%, 0.15);
+    --status-red-bg: hsla(0, 65%, 50%, 0.15);
+    --status-grey-bg: hsla(0, 0%, 50%, 0.1);
+
+    /* Status colors — solid borders */
+    --status-green: hsl(145, 50%, 40%);
+    --status-orange: hsl(35, 80%, 50%);
+    --status-red: hsl(0, 65%, 50%);
+    --status-grey: hsl(0, 0%, 50%);
+
+    /* Fonts */
+    --font-heading: "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-body: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+    /* Fluid typography */
+    --font-size-body: clamp(1rem, 0.9rem + 0.5vw, 1.25rem);
+    --font-size-h1: clamp(1.75rem, 1.2rem + 2.5vw, 3rem);
+    --font-size-h2: clamp(1.4rem, 1rem + 1.5vw, 2rem);
+    --font-size-h3: clamp(1.15rem, 0.95rem + 0.8vw, 1.5rem);
+    --font-size-small: clamp(0.8rem, 0.75rem + 0.25vw, 0.9rem);
+
+    /* Spacing scale */
+    --space-xs: 0.25rem;
+    --space-s: 0.5rem;
+    --space-m: 1rem;
+    --space-l: 1.5rem;
+    --space-xl: 2rem;
+    --space-2xl: 3rem;
+    --space-3xl: 4rem;
+
+    /* Layout */
+    --radius: 8px;
+    --radius-lg: 12px;
+    --max-width: 1200px;
+
+}
+
+
+/* ==============================
+   Reset & Base
+   ============================== */
+
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    font-size: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+    font-family: var(--font-body);
+    font-size: var(--font-size-body);
+    line-height: 1.6;
+    letter-spacing: 0.01em;
+    color: var(--color-text);
+    background-color: var(--color-bg);
+    min-height: 100dvh;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+}
+
+h1 { font-size: var(--font-size-h1); }
+h2 { font-size: var(--font-size-h2); }
+h3 { font-size: var(--font-size-h3); }
+
+a {
+    color: var(--color-accent);
+    text-decoration: none;
+}
+
+a:hover {
+    color: var(--color-accent-hover);
+}
+
+
+/* ==============================
+   Touch Targets & Inputs
+   ============================== */
+
+button, input, select, textarea {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+    min-height: 44px;
+}
+
+button {
+    cursor: pointer;
+}
+
+
+/* ==============================
+   Scrollbar
+   ============================== */
+
+::-webkit-scrollbar {
+    width: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--color-bg);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--color-border);
+    border-radius: 3px;
+}
+
+
+/* ==============================
+   App Layout
+   ============================== */
+
+#root {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: var(--space-m);
+    padding-bottom: var(--space-3xl);
+}

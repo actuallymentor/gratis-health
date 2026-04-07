@@ -1,0 +1,111 @@
+import { log } from 'mentie'
+import { get_provider } from '../providers/registry.js'
+import { get_local } from '../storage/local_storage.js'
+import { query_metric_range, store_metric_points, get_latest_metric_point } from '../storage/indexed_db.js'
+import { evaluate_alert } from './evaluate.js'
+import { send_notification } from '../notifications/index.js'
+
+/**
+ * Format a date as YYYY-MM-DD
+ * @param {Date} date
+ * @returns {string}
+ */
+const to_date_string = ( date ) => date.toISOString().split( `T` )[ 0 ]
+
+/**
+ * Run evaluation for a single alert: fetch data if needed, compute stats, classify, notify
+ * @param {Object} alert - Alert definition
+ * @returns {Promise<Object>} Evaluation result with status, z_score, mean, std_dev, current_value, checked_at
+ */
+export const run_alert_check = async ( alert ) => {
+
+    const { provider_id, metric_id, lookback_days, threshold_sigma } = alert
+
+    log.info( `Running alert check for ${ provider_id }/${ metric_id }` )
+
+    // Get the provider and access token
+    const provider = get_provider( provider_id )
+    if( !provider ) {
+        log.error( `Provider "${ provider_id }" not found` )
+        return { status: `grey`, z_score: 0, mean: 0, std_dev: 0, current_value: null, checked_at: Date.now() }
+    }
+
+    const providers_data = get_local( `providers` ) || {}
+    const token_data = providers_data[ provider_id ]
+    if( !token_data?.access_token ) {
+        log.warn( `No access token for provider "${ provider_id }"` )
+        return { status: `grey`, z_score: 0, mean: 0, std_dev: 0, current_value: null, checked_at: Date.now() }
+    }
+
+    // Compute date range for the lookback window
+    const end_date = new Date()
+    const start_date = new Date()
+    start_date.setDate( start_date.getDate() - lookback_days )
+
+    const start_ts = start_date.getTime()
+    const end_ts = end_date.getTime()
+
+    try {
+
+        // Check if we need to fetch fresh data
+        const latest_point = await get_latest_metric_point( { provider_id, metric_id } )
+        const today_start = new Date()
+        today_start.setHours( 0, 0, 0, 0 )
+
+        // Fetch new data if the latest cached point is older than today
+        if( !latest_point || latest_point.timestamp < today_start.getTime() ) {
+
+            const fetch_start = latest_point
+                ? to_date_string( new Date( latest_point.timestamp + 86_400_000 ) )
+                : to_date_string( start_date )
+
+            const fresh_data = await provider.fetch_metric( {
+                metric_id,
+                start_date: fetch_start,
+                end_date: to_date_string( end_date ),
+                access_token: token_data.access_token,
+            } )
+
+            if( fresh_data.length ) await store_metric_points( fresh_data )
+
+        }
+
+        // Query the full lookback window from IndexedDB
+        const history = await query_metric_range( {
+            provider_id,
+            metric_id,
+            start_timestamp: start_ts,
+            end_timestamp: end_ts,
+        } )
+
+        const history_values = history.map( p => p.value )
+        const current_value = history.length
+            ? history[ history.length - 1 ].value
+            : null
+
+        // Evaluate the alert
+        const result = evaluate_alert( { threshold_sigma }, history_values, current_value )
+
+        // Fire notification if alert triggered
+        if( result.status === `red` ) {
+
+            const metric_def = provider.metrics.find( m => m.id === metric_id )
+            const metric_label = metric_def?.label || metric_id
+            const unit = metric_def?.unit || ``
+            const direction = current_value > result.mean ? `above` : `below`
+
+            send_notification( {
+                title: `${ metric_label } Alert`,
+                body: `Your ${ metric_label } is ${ current_value }${ unit }, which is ${ result.z_score.toFixed( 1 ) } standard deviations ${ direction } your ${ lookback_days }-day mean of ${ result.mean.toFixed( 1 ) }${ unit }.`,
+            } )
+
+        }
+
+        return { ...result, checked_at: Date.now() }
+
+    } catch ( error ) {
+        log.error( `Alert check failed for ${ provider_id }/${ metric_id }:`, error.message )
+        return { status: `grey`, z_score: 0, mean: 0, std_dev: 0, current_value: null, checked_at: Date.now() }
+    }
+
+}

@@ -1,0 +1,122 @@
+import { useNavigate } from 'react-router-dom'
+import styled from 'styled-components'
+import MetricTile from '../molecules/MetricTile.jsx'
+import TokenExpiryBanner from '../molecules/TokenExpiryBanner.jsx'
+import EmptyState from '../atoms/EmptyState.jsx'
+import { use_alert_store } from '../../stores/alert_store.js'
+import { use_provider_store } from '../../stores/provider_store.js'
+import { use_settings_store } from '../../stores/settings_store.js'
+import { get_all_metrics } from '../../modules/providers/registry.js'
+import { use_metrics } from '../../hooks/use_metrics.js'
+
+const Grid = styled.div`
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: var(--space-l);
+`
+
+const LastCheck = styled.p`
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-m);
+`
+
+/**
+ * Wrapper that fetches metric data for a single alert and renders a MetricTile
+ */
+function DashboardTile( { alert, evaluation } ) {
+
+    const all_metrics = get_all_metrics()
+    const metric_def = all_metrics.find( m => m.id === alert.metric_id && m.provider_id === alert.provider_id )
+
+    // Fetch historical data points for the sparkline
+    const { data_points } = use_metrics( {
+        provider_id: alert.provider_id,
+        metric_id: alert.metric_id,
+        lookback_days: alert.lookback_days,
+    } )
+
+    return <MetricTile
+        metric_label={ metric_def?.label || alert.metric_id }
+        provider_name={ metric_def?.provider_name || alert.provider_id }
+        unit={ metric_def?.unit || `` }
+        current_value={ evaluation?.current_value ?? null }
+        status={ evaluation?.status || `grey` }
+        z_score={ evaluation?.z_score }
+        mean={ evaluation?.mean }
+        std_dev={ evaluation?.std_dev }
+        threshold_sigma={ alert.threshold_sigma }
+        data_points={ data_points }
+        checked_at={ evaluation?.checked_at }
+    />
+}
+
+/**
+ * Dashboard page — traffic light grid of metric tiles
+ */
+export default function DashboardPage() {
+
+    const navigate = useNavigate()
+    const alerts = use_alert_store( s => s.alerts )
+    const evaluations = use_alert_store( s => s.evaluations )
+    const providers = use_provider_store( s => s.providers )
+    const last_background_check = use_settings_store( s => s.last_background_check )
+
+    // Filter to enabled alerts from connected providers
+    const active_alerts = alerts.filter( a =>
+        a.enabled && providers[ a.provider_id ]?.connected
+    )
+
+    const has_any_provider = Object.keys( providers ).length > 0
+
+    // Format last background check
+    const format_last_check = () => {
+        if( !last_background_check ) return `Never`
+        return new Date( last_background_check ).toLocaleTimeString( [], { hour: `2-digit`, minute: `2-digit` } )
+    }
+
+    // Empty state: no providers connected
+    if( !has_any_provider ) {
+        return <>
+            <TokenExpiryBanner />
+            <EmptyState
+                title="Connect a wearable"
+                description="Connect your wearable device to start monitoring your health metrics."
+                action_label="Go to Settings"
+                on_action={ () => navigate( `/settings` ) }
+            />
+        </>
+    }
+
+    // Empty state: provider connected but no alerts
+    if( !active_alerts.length ) {
+        return <>
+            <TokenExpiryBanner />
+            <EmptyState
+                title="Create your first alert"
+                description="Set up alerts to monitor when your biometric values drift outside their normal range."
+                action_label="Create Alert"
+                on_action={ () => navigate( `/alerts/new` ) }
+            />
+        </>
+    }
+
+    return <>
+
+        <TokenExpiryBanner />
+
+        <LastCheck>Last background check: { format_last_check() }</LastCheck>
+
+        <Grid>
+            { active_alerts.map( alert =>
+                <DashboardTile
+                    key={ alert.id }
+                    alert={ alert }
+                    evaluation={ evaluations[ alert.id ] }
+                />
+            ) }
+        </Grid>
+
+    </>
+
+}
