@@ -1,0 +1,165 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { use_alert_store } from './alert_store.js'
+import { get_local } from '../modules/storage/local_storage.js'
+
+describe( `alert_store`, () => {
+
+    beforeEach( () => {
+        localStorage.clear()
+        // Reset the store to initial state
+        use_alert_store.setState( { alerts: [], evaluations: {} } )
+    } )
+
+    describe( `load_alerts`, () => {
+
+        it( `loads empty array when no stored alerts`, () => {
+            use_alert_store.getState().load_alerts()
+            expect( use_alert_store.getState().alerts ).toEqual( [] )
+        } )
+
+        it( `loads alerts and evaluations from localStorage`, () => {
+            const stored_alerts = [ { id: `a1`, metric_id: `hrv`, enabled: true } ]
+            const stored_evals = { a1: { status: `green`, z_score: 0.5 } }
+            localStorage.setItem( `ghm_alerts`, JSON.stringify( stored_alerts ) )
+            localStorage.setItem( `ghm_evaluations`, JSON.stringify( stored_evals ) )
+
+            use_alert_store.getState().load_alerts()
+            expect( use_alert_store.getState().alerts ).toEqual( stored_alerts )
+            expect( use_alert_store.getState().evaluations ).toEqual( stored_evals )
+        } )
+
+    } )
+
+    describe( `add_alert`, () => {
+
+        it( `creates an alert with generated id and timestamp`, () => {
+            const alert = use_alert_store.getState().add_alert( {
+                provider_id: `oura`,
+                metric_id: `hrv`,
+                threshold_sigma: 2,
+                lookback_days: 7,
+                check_time: `09:00`,
+            } )
+
+            expect( alert.id ).toBeDefined()
+            expect( alert.created_at ).toBeDefined()
+            expect( alert.enabled ).toBe( true )
+            expect( alert.provider_id ).toBe( `oura` )
+        } )
+
+        it( `adds to the alerts array`, () => {
+            use_alert_store.getState().add_alert( {
+                provider_id: `oura`,
+                metric_id: `hrv`,
+                threshold_sigma: 2,
+                lookback_days: 7,
+                check_time: `09:00`,
+            } )
+
+            expect( use_alert_store.getState().alerts ).toHaveLength( 1 )
+        } )
+
+        it( `persists to localStorage`, () => {
+            use_alert_store.getState().add_alert( {
+                provider_id: `oura`,
+                metric_id: `hrv`,
+                threshold_sigma: 2,
+                lookback_days: 7,
+                check_time: `09:00`,
+            } )
+
+            const stored = get_local( `alerts` )
+            expect( stored ).toHaveLength( 1 )
+        } )
+
+    } )
+
+    describe( `remove_alert`, () => {
+
+        it( `removes an alert by id`, () => {
+            const alert = use_alert_store.getState().add_alert( {
+                provider_id: `oura`,
+                metric_id: `hrv`,
+                threshold_sigma: 2,
+                lookback_days: 7,
+                check_time: `09:00`,
+            } )
+
+            use_alert_store.getState().remove_alert( alert.id )
+            expect( use_alert_store.getState().alerts ).toHaveLength( 0 )
+        } )
+
+        it( `removes the associated evaluation`, () => {
+            const alert = use_alert_store.getState().add_alert( {
+                provider_id: `oura`,
+                metric_id: `hrv`,
+                threshold_sigma: 2,
+                lookback_days: 7,
+                check_time: `09:00`,
+            } )
+
+            use_alert_store.getState().set_evaluation( alert.id, { status: `green` } )
+            use_alert_store.getState().remove_alert( alert.id )
+            expect( use_alert_store.getState().evaluations[ alert.id ] ).toBeUndefined()
+        } )
+
+    } )
+
+    describe( `toggle_alert`, () => {
+
+        it( `toggles enabled state`, () => {
+            const alert = use_alert_store.getState().add_alert( {
+                provider_id: `oura`,
+                metric_id: `hrv`,
+                threshold_sigma: 2,
+                lookback_days: 7,
+                check_time: `09:00`,
+            } )
+
+            expect( use_alert_store.getState().alerts[ 0 ].enabled ).toBe( true )
+            use_alert_store.getState().toggle_alert( alert.id )
+            expect( use_alert_store.getState().alerts[ 0 ].enabled ).toBe( false )
+            use_alert_store.getState().toggle_alert( alert.id )
+            expect( use_alert_store.getState().alerts[ 0 ].enabled ).toBe( true )
+        } )
+
+    } )
+
+    describe( `update_alert`, () => {
+
+        it( `updates specific fields of an alert`, () => {
+            const alert = use_alert_store.getState().add_alert( {
+                provider_id: `oura`,
+                metric_id: `hrv`,
+                threshold_sigma: 2,
+                lookback_days: 7,
+                check_time: `09:00`,
+            } )
+
+            use_alert_store.getState().update_alert( alert.id, { threshold_sigma: 3, check_time: `11:00` } )
+            const [ updated ] = use_alert_store.getState().alerts
+            expect( updated.threshold_sigma ).toBe( 3 )
+            expect( updated.check_time ).toBe( `11:00` )
+            expect( updated.lookback_days ).toBe( 7 ) // unchanged
+        } )
+
+    } )
+
+    describe( `set_evaluation`, () => {
+
+        it( `stores evaluation result for an alert`, () => {
+            const result = { status: `red`, z_score: 2.5, mean: 50, std_dev: 10, current_value: 75 }
+            use_alert_store.getState().set_evaluation( `a1`, result )
+            expect( use_alert_store.getState().evaluations[ `a1` ] ).toEqual( result )
+        } )
+
+        it( `persists evaluations to localStorage`, () => {
+            const result = { status: `green`, z_score: 0.3 }
+            use_alert_store.getState().set_evaluation( `a1`, result )
+            const stored = get_local( `evaluations` )
+            expect( stored[ `a1` ] ).toEqual( result )
+        } )
+
+    } )
+
+} )

@@ -1,19 +1,26 @@
 {
   "name": "gratis-health-monitor",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
     "@vitejs/plugin-react": "^5.2.0",
     "airier": "^0.1.1",
     "husky": "^9.1.7",
+    "jsdom": "^29.0.2",
     "vite": "^7.3.2",
     "vite-plugin-pwa": "^1.2.0",
+    "vitest": "^4.1.3",
     "workbox-precaching": "^7.4.0"
   },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "lint": "eslint --fix src",
     "prepare": "husky"
   },

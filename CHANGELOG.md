@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.1] - 2026-04-07
+
+### Added
+- Vitest test suite with 100 unit tests across 9 test files
+- Test coverage for stats, alert evaluation, alert scheduler, localStorage, provider registry, Oura fetch_metric, notifications, alert_store, provider_store
+
 ## [0.2.0] - 2026-04-07
 
 ### Added
