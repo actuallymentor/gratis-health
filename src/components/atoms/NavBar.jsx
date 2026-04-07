@@ -4,7 +4,8 @@ import styled from 'styled-components'
 const Nav = styled.nav`
     display: flex;
     align-items: center;
-    gap: var(--space-l);
+    flex-wrap: wrap;
+    gap: var(--space-s) var(--space-l);
     padding: var(--space-m) 0;
     margin-bottom: var(--space-xl);
     border-bottom: 1px solid var(--color-border);

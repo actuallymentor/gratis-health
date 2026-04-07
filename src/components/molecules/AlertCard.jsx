@@ -6,6 +6,7 @@ import { get_all_metrics } from '../../modules/providers/registry.js'
 const Card = styled.div`
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: var(--space-m);
     padding: var(--space-m) var(--space-l);
     background: var(--color-surface);
@@ -17,6 +18,7 @@ const Card = styled.div`
 
 const Sentence = styled.p`
     flex: 1;
+    min-width: 200px;
     color: var(--color-text);
     line-height: 1.5;
 
@@ -30,6 +32,7 @@ const Actions = styled.div`
     align-items: center;
     gap: var(--space-s);
     flex-shrink: 0;
+    margin-left: auto;
 `
 
 const ToggleButton = styled.button`

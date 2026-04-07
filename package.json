@@ -1,6 +1,6 @@
 {
   "name": "gratis-health-monitor",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "type": "module",
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",

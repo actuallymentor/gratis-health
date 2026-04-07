@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2] - 2026-04-07
+
+### Fixed
+- add favicon link to prevent 404 console error on every page load
+- fix navbar text clipping on mobile by adding flex-wrap
+- fix alert card layout on narrow screens — actions wrap to own row
+
 ## [0.3.1] - 2026-04-07
 
 ### Added
