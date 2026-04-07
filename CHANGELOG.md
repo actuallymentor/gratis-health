@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.2] - 2026-04-07
+
+### Fixed
+- Expired provider tokens no longer disconnected on startup — preserves expired UI state
+- Unknown routes now redirect to dashboard instead of showing blank page
+
 ## [0.2.1] - 2026-04-07
 
 ### Added

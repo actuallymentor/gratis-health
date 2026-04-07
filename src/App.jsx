@@ -30,11 +30,19 @@ function AppContent() {
         load_settings()
 
         // Validate tokens for all connected providers on startup
+        // Skip expired tokens — the UI handles that state separately
         const validate_connected_tokens = async () => {
-            const { providers, disconnect_provider } = use_provider_store.getState()
+            const { providers, disconnect_provider, is_expired } = use_provider_store.getState()
             for( const provider_module of get_all_providers() ) {
                 const data = providers[ provider_module.id ]
                 if( !data?.access_token ) continue
+
+                // Expired tokens are handled by the UI (orange state) — don't disconnect
+                if( is_expired( provider_module.id ) ) {
+                    log.info( `Token for ${ provider_module.id } is expired — showing expired state` )
+                    continue
+                }
+
                 try {
                     const { valid } = await provider_module.validate_token( data.access_token )
                     if( !valid ) {
