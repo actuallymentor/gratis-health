@@ -162,4 +162,58 @@ describe( `alert_store`, () => {
 
     } )
 
+    describe( `merge_evaluations`, () => {
+
+        it( `merges a new evaluation when none exists`, () => {
+            const incoming = { a1: { status: `green`, z_score: 0.5, checked_at: 1000 } }
+            use_alert_store.getState().merge_evaluations( incoming )
+            expect( use_alert_store.getState().evaluations.a1 ).toEqual( incoming.a1 )
+        } )
+
+        it( `replaces existing evaluation when incoming is newer`, () => {
+            use_alert_store.getState().set_evaluation( `a1`, { status: `green`, checked_at: 1000 } )
+            const incoming = { a1: { status: `red`, checked_at: 2000 } }
+            use_alert_store.getState().merge_evaluations( incoming )
+            expect( use_alert_store.getState().evaluations.a1.status ).toBe( `red` )
+            expect( use_alert_store.getState().evaluations.a1.checked_at ).toBe( 2000 )
+        } )
+
+        it( `keeps existing evaluation when incoming is older`, () => {
+            use_alert_store.getState().set_evaluation( `a1`, { status: `red`, checked_at: 2000 } )
+            const incoming = { a1: { status: `green`, checked_at: 1000 } }
+            use_alert_store.getState().merge_evaluations( incoming )
+            expect( use_alert_store.getState().evaluations.a1.status ).toBe( `red` )
+            expect( use_alert_store.getState().evaluations.a1.checked_at ).toBe( 2000 )
+        } )
+
+        it( `handles mixed newer and older evaluations`, () => {
+            use_alert_store.getState().set_evaluation( `a1`, { status: `green`, checked_at: 2000 } )
+            use_alert_store.getState().set_evaluation( `a2`, { status: `green`, checked_at: 1000 } )
+            const incoming = {
+                a1: { status: `red`, checked_at: 1000 },   // older — keep existing
+                a2: { status: `red`, checked_at: 2000 },   // newer — replace
+            }
+            use_alert_store.getState().merge_evaluations( incoming )
+            expect( use_alert_store.getState().evaluations.a1.status ).toBe( `green` )
+            expect( use_alert_store.getState().evaluations.a2.status ).toBe( `red` )
+        } )
+
+        it( `persists merged evaluations to localStorage when changed`, () => {
+            const incoming = { a1: { status: `red`, checked_at: 1000 } }
+            use_alert_store.getState().merge_evaluations( incoming )
+            const stored = get_local( `evaluations` )
+            expect( stored.a1.status ).toBe( `red` )
+        } )
+
+        it( `does not persist when nothing changed`, () => {
+            use_alert_store.getState().set_evaluation( `a1`, { status: `red`, checked_at: 2000 } )
+            localStorage.clear() // clear to detect if it gets written again
+            const incoming = { a1: { status: `green`, checked_at: 1000 } } // older — no change
+            use_alert_store.getState().merge_evaluations( incoming )
+            const stored = localStorage.getItem( `ghm_evaluations` )
+            expect( stored ).toBeNull()
+        } )
+
+    } )
+
 } )

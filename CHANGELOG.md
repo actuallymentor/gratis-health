@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1] - 2026-04-07
+
+### Added
+- 72 new tests across 7 new files and 1 extended file (172 total)
+- Test coverage for settings_store, alert runner pipeline, Oura API, token validation
+- Component tests for AlertForm, OAuthCallbackHandler, TokenExpiryBanner
+- merge_evaluations tests in alert_store
+
 ## [0.3.0] - 2026-04-07
 
 ### Added
