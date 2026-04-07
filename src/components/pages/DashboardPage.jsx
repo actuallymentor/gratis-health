@@ -3,6 +3,8 @@ import styled from 'styled-components'
 import MetricTile from '../molecules/MetricTile.jsx'
 import TokenExpiryBanner from '../molecules/TokenExpiryBanner.jsx'
 import EmptyState from '../atoms/EmptyState.jsx'
+import Tile from '../atoms/Tile.jsx'
+import Button from '../atoms/Button.jsx'
 import { use_alert_store } from '../../stores/alert_store.js'
 import { use_provider_store } from '../../stores/provider_store.js'
 import { use_settings_store } from '../../stores/settings_store.js'
@@ -21,6 +23,18 @@ const LastCheck = styled.p`
     margin-bottom: var(--space-m);
 `
 
+const ExpiredMessage = styled.p`
+    color: var(--status-orange);
+    font-weight: 500;
+    margin-bottom: var(--space-s);
+`
+
+const ExpiredDetail = styled.p`
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-m);
+`
+
 /**
  * Wrapper that fetches metric data for a single alert and renders a MetricTile
  */
@@ -30,7 +44,7 @@ function DashboardTile( { alert, evaluation } ) {
     const metric_def = all_metrics.find( m => m.id === alert.metric_id && m.provider_id === alert.provider_id )
 
     // Fetch historical data points for the sparkline
-    const { data_points } = use_metrics( {
+    const { data_points, last_synced } = use_metrics( {
         provider_id: alert.provider_id,
         metric_id: alert.metric_id,
         lookback_days: alert.lookback_days,
@@ -48,6 +62,7 @@ function DashboardTile( { alert, evaluation } ) {
         threshold_sigma={ alert.threshold_sigma }
         data_points={ data_points }
         checked_at={ evaluation?.checked_at }
+        last_synced={ last_synced }
     />
 }
 
@@ -62,10 +77,18 @@ export default function DashboardPage() {
     const providers = use_provider_store( s => s.providers )
     const last_background_check = use_settings_store( s => s.last_background_check )
 
-    // Filter to enabled alerts from connected providers
+    const is_expired = use_provider_store( s => s.is_expired )
+
+    // All enabled alerts from connected providers (including expired)
     const active_alerts = alerts.filter( a =>
         a.enabled && providers[ a.provider_id ]?.connected
     )
+
+    // Split into valid and expired for different rendering
+    const valid_alerts = active_alerts.filter( a => !is_expired( a.provider_id ) )
+    const expired_provider_ids = [ ...new Set(
+        active_alerts.filter( a => is_expired( a.provider_id ) ).map( a => a.provider_id )
+    ) ]
 
     const has_any_provider = Object.keys( providers ).length > 0
 
@@ -108,13 +131,26 @@ export default function DashboardPage() {
         <LastCheck>Last background check: { format_last_check() }</LastCheck>
 
         <Grid>
-            { active_alerts.map( alert =>
+
+            { valid_alerts.map( alert =>
                 <DashboardTile
                     key={ alert.id }
                     alert={ alert }
                     evaluation={ evaluations[ alert.id ] }
                 />
             ) }
+
+            { /* Expired provider tiles — orange with reconnect prompt */ }
+            { expired_provider_ids.map( pid => {
+                const provider_data = get_all_metrics().find( m => m.provider_id === pid )
+                const provider_name = provider_data?.provider_name || pid
+                return <Tile key={ `expired-${ pid }` } status="orange">
+                    <ExpiredMessage>{ provider_name } connection expired</ExpiredMessage>
+                    <ExpiredDetail>Reconnect to resume monitoring alerts for this provider.</ExpiredDetail>
+                    <Button variant="secondary" onClick={ () => navigate( `/settings` ) }>Reconnect</Button>
+                </Tile>
+            } ) }
+
         </Grid>
 
     </>

@@ -37,6 +37,19 @@ export const run_alert_check = async ( alert ) => {
         return { status: `grey`, z_score: 0, mean: 0, std_dev: 0, current_value: null, checked_at: Date.now() }
     }
 
+    // Validate token before fetching data
+    if( provider.validate_token ) {
+        try {
+            const { valid } = await provider.validate_token( token_data.access_token )
+            if( !valid ) {
+                log.warn( `Token for "${ provider_id }" is no longer valid` )
+                return { status: `grey`, z_score: 0, mean: 0, std_dev: 0, current_value: null, checked_at: Date.now() }
+            }
+        } catch ( err ) {
+            log.warn( `Token validation error for "${ provider_id }":`, err.message )
+        }
+    }
+
     // Compute date range for the lookback window
     const end_date = new Date()
     const start_date = new Date()

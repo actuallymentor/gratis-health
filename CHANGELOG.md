@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0] - 2026-04-07
+
+### Added
+- Service Worker with Periodic Background Sync + setInterval fallback for background alert checks
+- PWA icon assets (logo192.png, logo512.png) for installability
+- Token validation on app startup and before each data fetch
+- Custom lookback period option in alert creation form
+- Data freshness indicator on dashboard metric tiles
+- Edit alert UI with pre-filled form and save/cancel actions
+- Expired provider tiles show orange status with reconnect prompt on dashboard
+- 1-sigma band visualization in sparkline charts alongside threshold band
+- Evaluation results persisted to localStorage (survive page refresh)
+- Expired state indicator with reconnect button on Settings page provider cards
+
+### Fixed
+- Resting HR metric extracted wrong field from Oura API (`contributors.resting_heart_rate` → `average_heart_rate`)
+- OAuth scope parameter not URL-encoded, causing potential auth failures
+- Data pruning now uses dynamic retention (longest lookback + 30 days) instead of hardcoded 120 days
+
 ## [0.1.0] - 2026-04-07
 
 ### Added

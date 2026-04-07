@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import styled from 'styled-components'
 import AlertCard from '../molecules/AlertCard.jsx'
@@ -24,7 +25,7 @@ const List = styled.div`
 `
 
 /**
- * Alerts page — list, create, and manage alerts
+ * Alerts page — list, create, edit, and manage alerts
  * @param {Object} props
  * @param {boolean} [props.create_mode] - Show creation form
  */
@@ -36,16 +37,28 @@ export default function AlertsPage( { create_mode = false } ) {
     const toggle_alert = use_alert_store( s => s.toggle_alert )
     const remove_alert = use_alert_store( s => s.remove_alert )
 
+    // Track which alert is being edited (null = none)
+    const [ editing_id, set_editing_id ] = useState( null )
+    const editing_alert = editing_id ? alerts.find( a => a.id === editing_id ) : null
+
     return <>
 
         <Header>
             <Title>Alerts</Title>
-            { !create_mode && <Button onClick={ () => navigate( `/alerts/new` ) }>New Alert</Button> }
+            { !create_mode && !editing_id && <Button onClick={ () => navigate( `/alerts/new` ) }>New Alert</Button> }
         </Header>
 
         { /* Alert creation form */ }
         { create_mode && <div style={ { marginBottom: `var(--space-xl)` } }>
             <AlertForm />
+        </div> }
+
+        { /* Alert edit form */ }
+        { editing_alert && <div style={ { marginBottom: `var(--space-xl)` } }>
+            <AlertForm
+                editing_alert={ editing_alert }
+                on_cancel={ () => set_editing_id( null ) }
+            />
         </div> }
 
         { /* Alert list */ }
@@ -56,6 +69,7 @@ export default function AlertsPage( { create_mode = false } ) {
                     alert={ alert }
                     evaluation={ evaluations[ alert.id ] }
                     on_toggle={ () => toggle_alert( alert.id ) }
+                    on_edit={ () => set_editing_id( alert.id ) }
                     on_delete={ () => remove_alert( alert.id ) }
                 />
             ) }

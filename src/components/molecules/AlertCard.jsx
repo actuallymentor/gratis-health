@@ -68,9 +68,10 @@ const LOOKBACK_LABELS = {
  * @param {Object} props.alert - Alert definition
  * @param {Object} [props.evaluation] - Current evaluation result
  * @param {Function} props.on_toggle - Toggle enabled state
+ * @param {Function} props.on_edit - Edit the alert
  * @param {Function} props.on_delete - Delete the alert
  */
-export default function AlertCard( { alert, evaluation, on_toggle, on_delete } ) {
+export default function AlertCard( { alert, evaluation, on_toggle, on_edit, on_delete } ) {
 
     const all_metrics = get_all_metrics()
     const metric = all_metrics.find( m => m.id === alert.metric_id && m.provider_id === alert.provider_id )
@@ -89,6 +90,7 @@ export default function AlertCard( { alert, evaluation, on_toggle, on_delete } )
 
         <Actions>
             <ToggleButton $active={ alert.enabled } onClick={ on_toggle } title="Toggle alert" />
+            <Button variant="ghost" onClick={ on_edit } title="Edit alert">&#9998;</Button>
             <Button variant="ghost" onClick={ on_delete } title="Delete alert">&times;</Button>
         </Actions>
 

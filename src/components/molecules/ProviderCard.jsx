@@ -50,6 +50,7 @@ const ExpiryWarning = styled.span`
 export default function ProviderCard( { provider } ) {
 
     const is_connected = use_provider_store( s => s.is_connected( provider.id ) )
+    const is_expired = use_provider_store( s => s.is_expired( provider.id ) )
     const is_expiring = use_provider_store( s => s.is_expiring_soon( provider.id ) )
     const disconnect_provider = use_provider_store( s => s.disconnect_provider )
 
@@ -68,9 +69,9 @@ export default function ProviderCard( { provider } ) {
         sessionStorage.setItem( `oauth_state`, state )
 
         const redirect_uri = `${ window.location.origin }/settings/connect/${ provider.id }`
-        const scope = oauth.scopes.join( `+` )
+        const scope = oauth.scopes.join( ` ` )
 
-        const url = `${ oauth.authorize_url }?response_type=${ oauth.response_type }&client_id=${ client_id }&redirect_uri=${ encodeURIComponent( redirect_uri ) }&scope=${ scope }&state=${ state }`
+        const url = `${ oauth.authorize_url }?response_type=${ oauth.response_type }&client_id=${ encodeURIComponent( client_id ) }&redirect_uri=${ encodeURIComponent( redirect_uri ) }&scope=${ encodeURIComponent( scope ) }&state=${ encodeURIComponent( state ) }`
 
         window.location.href = url
 
@@ -90,16 +91,19 @@ export default function ProviderCard( { provider } ) {
         <Info>
             <Name>{ provider.name }</Name>
             <StatusText>
-                <StatusDot status={ is_connected ? `green` : `grey` } />
-                { is_connected ? `Connected` : `Not connected` }
+                <StatusDot status={ is_expired ? `orange` : is_connected ? `green` : `grey` } />
+                { is_expired ? `Expired` : is_connected ? `Connected` : `Not connected` }
             </StatusText>
-            { is_connected && <Badge>{ provider.metrics.length } metrics available</Badge> }
-            { is_expiring && <ExpiryWarning>{ expiry_text() } — reconnect soon</ExpiryWarning> }
+            { is_connected && !is_expired && <Badge>{ provider.metrics.length } metrics available</Badge> }
+            { is_expired && <ExpiryWarning>Token expired — reconnect to resume monitoring</ExpiryWarning> }
+            { is_expiring && !is_expired && <ExpiryWarning>{ expiry_text() } — reconnect soon</ExpiryWarning> }
         </Info>
 
-        { is_connected
-            ? <Button variant="danger" onClick={ handle_disconnect }>Disconnect</Button>
-            : <Button onClick={ initiate_oauth }>Connect</Button> }
+        { is_expired
+            ? <Button onClick={ initiate_oauth }>Reconnect</Button>
+            : is_connected
+                ? <Button variant="danger" onClick={ handle_disconnect }>Disconnect</Button>
+                : <Button onClick={ initiate_oauth }>Connect</Button> }
 
     </Card>
 

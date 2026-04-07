@@ -5,6 +5,7 @@ import { get_local, set_local } from '../modules/storage/local_storage.js'
 import { save_alerts_to_idb } from '../modules/storage/indexed_db.js'
 
 const STORAGE_KEY = `alerts`
+const EVALUATIONS_KEY = `evaluations`
 
 /**
  * Persist alerts to both localStorage (fast reads) and IndexedDB (service worker access)
@@ -28,12 +29,13 @@ export const use_alert_store = create( ( set, get ) => ( {
     evaluations: {},
 
     /**
-     * Hydrate alerts from localStorage
+     * Hydrate alerts and evaluations from localStorage
      */
     load_alerts: () => {
         const stored = get_local( STORAGE_KEY ) || []
+        const stored_evals = get_local( EVALUATIONS_KEY ) || {}
         log.debug( `Loaded ${ stored.length } alert(s) from storage` )
-        set( { alerts: stored } )
+        set( { alerts: stored, evaluations: stored_evals } )
     },
 
     /**
@@ -86,6 +88,7 @@ export const use_alert_store = create( ( set, get ) => ( {
 
         set( { alerts, evaluations: remaining_evaluations } )
         persist_alerts( alerts )
+        set_local( EVALUATIONS_KEY, remaining_evaluations )
         log.info( `Alert removed: ${ alert_id }` )
 
     },
@@ -106,17 +109,17 @@ export const use_alert_store = create( ( set, get ) => ( {
     },
 
     /**
-     * Store an evaluation result for an alert
+     * Store an evaluation result for an alert, persisted to localStorage
      * @param {string} alert_id
      * @param {Object} result - Evaluation result
      */
     set_evaluation: ( alert_id, result ) => {
-        set( {
-            evaluations: {
-                ...get().evaluations,
-                [ alert_id ]: result,
-            },
-        } )
+        const evaluations = {
+            ...get().evaluations,
+            [ alert_id ]: result,
+        }
+        set( { evaluations } )
+        set_local( EVALUATIONS_KEY, evaluations )
     },
 
 } ) )

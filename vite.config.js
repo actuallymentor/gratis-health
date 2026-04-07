@@ -6,6 +6,9 @@ export default defineConfig( {
     plugins: [
         react(),
         VitePWA( {
+            strategies: `injectManifest`,
+            srcDir: `src`,
+            filename: `sw.js`,
             registerType: `autoUpdate`,
             injectRegister: `auto`,
             manifest: {
@@ -20,10 +23,8 @@ export default defineConfig( {
                     { src: `/assets/logo512.png`, sizes: `512x512`, type: `image/png` },
                 ],
             },
-            workbox: {
+            injectManifest: {
                 globPatterns: [ `**/*.{js,css,html,ico,png,svg,woff2}` ],
-                // Do not cache API responses — they must be fresh
-                navigateFallback: `/index.html`,
             },
         } ),
     ],

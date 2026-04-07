@@ -12,6 +12,7 @@ import { use_alert_store } from './stores/alert_store.js'
 import { use_settings_store } from './stores/settings_store.js'
 import { open_db, prune_old_data } from './modules/storage/indexed_db.js'
 import { use_alert_scheduler } from './hooks/use_alert_scheduler.js'
+import { get_all_providers } from './modules/providers/registry.js'
 
 function AppContent() {
 
@@ -28,8 +29,32 @@ function AppContent() {
         load_alerts()
         load_settings()
 
-        // Open IndexedDB and prune old data
-        open_db().then( () => prune_old_data() )
+        // Validate tokens for all connected providers on startup
+        const validate_connected_tokens = async () => {
+            const { providers, disconnect_provider } = use_provider_store.getState()
+            for( const provider_module of get_all_providers() ) {
+                const data = providers[ provider_module.id ]
+                if( !data?.access_token ) continue
+                try {
+                    const { valid } = await provider_module.validate_token( data.access_token )
+                    if( !valid ) {
+                        log.warn( `Token for ${ provider_module.id } is invalid, disconnecting` )
+                        disconnect_provider( provider_module.id )
+                    }
+                } catch ( err ) {
+                    log.warn( `Token validation failed for ${ provider_module.id }:`, err.message )
+                }
+            }
+        }
+        validate_connected_tokens()
+
+        // Open IndexedDB and prune old data based on longest alert lookback + 30 days
+        open_db().then( () => {
+            const { alerts } = use_alert_store.getState()
+            const max_lookback = alerts.reduce( ( max, a ) => Math.max( max, a.lookback_days || 0 ), 0 )
+            const retention_days = Math.max( max_lookback + 30, 120 )
+            prune_old_data( retention_days )
+        } )
 
     }, [] )
 

@@ -54,6 +54,7 @@ const Footer = styled.div`
  * @param {number} props.threshold_sigma - Alert threshold in sigmas
  * @param {number[]} props.data_points - Historical values for sparkline
  * @param {number|null} props.checked_at - Last check timestamp
+ * @param {number|null} props.last_synced - Last data sync timestamp
  */
 export default function MetricTile( {
     metric_label,
@@ -67,11 +68,23 @@ export default function MetricTile( {
     threshold_sigma,
     data_points = [],
     checked_at,
+    last_synced,
 } ) {
 
     const format_time = ( ts ) => {
         if( !ts ) return `Never`
         return new Date( ts ).toLocaleTimeString( [], { hour: `2-digit`, minute: `2-digit` } )
+    }
+
+    const format_date = ( ts ) => {
+        if( !ts ) return `No data`
+        const date = new Date( ts )
+        const today = new Date()
+        if( date.toDateString() === today.toDateString() ) return `Today`
+        const yesterday = new Date()
+        yesterday.setDate( yesterday.getDate() - 1 )
+        if( date.toDateString() === yesterday.toDateString() ) return `Yesterday`
+        return date.toLocaleDateString( [], { month: `short`, day: `numeric` } )
     }
 
     const display_value = current_value != null
@@ -100,10 +113,10 @@ export default function MetricTile( {
             threshold_sigma={ threshold_sigma }
         /> }
 
-        { /* Footer with z-score and last checked time */ }
+        { /* Footer with z-score, data freshness, and last checked time */ }
         <Footer>
             <span>{ z_score != null ? `z = ${ z_score.toFixed( 1 ) }` : `` }</span>
-            <span>Checked: { format_time( checked_at ) }</span>
+            <span>Data: { format_date( last_synced ) } · Checked: { format_time( checked_at ) }</span>
         </Footer>
 
     </Tile>

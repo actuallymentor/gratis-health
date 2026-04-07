@@ -70,15 +70,24 @@ export const use_provider_store = create( ( set, get ) => ( {
     },
 
     /**
-     * Check if a provider is connected with a valid token
+     * Check if a provider is connected (may have expired token)
      * @param {string} provider_id
      * @returns {boolean}
      */
     is_connected: ( provider_id ) => {
         const provider = get().providers[ provider_id ]
-        if( !provider?.connected ) return false
-        if( provider.expires_at && Date.now() > provider.expires_at ) return false
-        return true
+        return !!provider?.connected
+    },
+
+    /**
+     * Check if a provider's token has expired
+     * @param {string} provider_id
+     * @returns {boolean}
+     */
+    is_expired: ( provider_id ) => {
+        const provider = get().providers[ provider_id ]
+        if( !provider?.expires_at ) return false
+        return Date.now() > provider.expires_at
     },
 
     /**

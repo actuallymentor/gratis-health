@@ -97,10 +97,10 @@ export const fetch_daily_sleep = async ( { start_date, end_date, access_token } 
                 value: d.score,
             } ) ),
         resting_hrs: data
-            .filter( d => d.contributors?.resting_heart_rate != null )
+            .filter( d => d.average_heart_rate != null )
             .map( d => ( {
                 timestamp: new Date( d.day ).getTime(),
-                value: d.contributors.resting_heart_rate,
+                value: d.average_heart_rate,
             } ) ),
     }
 

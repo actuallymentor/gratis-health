@@ -33,11 +33,15 @@ export default function Sparkline( { data_points = [], mean, std_dev, threshold_
         // Mean line y position
         const mean_y = mean != null ? scale_y( mean ) : null
 
-        // Sigma band boundaries
+        // 1-sigma band boundaries (inner, normal range)
+        const upper_1sigma = mean != null && std_dev != null ? scale_y( mean + std_dev ) : null
+        const lower_1sigma = mean != null && std_dev != null ? scale_y( mean - std_dev ) : null
+
+        // Threshold sigma band boundaries (outer, alert range)
         const upper_band = mean != null && std_dev != null ? scale_y( mean + threshold_sigma * std_dev ) : null
         const lower_band = mean != null && std_dev != null ? scale_y( mean - threshold_sigma * std_dev ) : null
 
-        return { points, mean_y, upper_band, lower_band }
+        return { points, mean_y, upper_1sigma, lower_1sigma, upper_band, lower_band }
 
     }, [ data_points, mean, std_dev, threshold_sigma ] )
 
@@ -53,14 +57,24 @@ export default function Sparkline( { data_points = [], mean, std_dev, threshold_
         style={ { display: `block` } }
     >
 
-        { /* Sigma band */ }
+        { /* Threshold sigma band (outer) */ }
         { chart.upper_band != null && chart.lower_band != null && <rect
             x={ PADDING }
             y={ Math.min( chart.upper_band, chart.lower_band ) }
             width={ CHART_WIDTH - 2 * PADDING }
             height={ Math.abs( chart.lower_band - chart.upper_band ) }
             fill={ line_color }
-            opacity={ 0.08 }
+            opacity={ 0.06 }
+        /> }
+
+        { /* 1-sigma band (inner, normal range) */ }
+        { chart.upper_1sigma != null && chart.lower_1sigma != null && <rect
+            x={ PADDING }
+            y={ Math.min( chart.upper_1sigma, chart.lower_1sigma ) }
+            width={ CHART_WIDTH - 2 * PADDING }
+            height={ Math.abs( chart.lower_1sigma - chart.upper_1sigma ) }
+            fill={ line_color }
+            opacity={ 0.1 }
         /> }
 
         { /* Mean reference line */ }
