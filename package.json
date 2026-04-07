@@ -1,0 +1,10 @@
+{
+  "devDependencies": {
+    "airier": "^0.1.1",
+    "husky": "^9.1.7"
+  },
+  "scripts": {
+    "lint": "[ -d src ] && eslint --fix src || echo 'No src directory yet, skipping lint'",
+    "prepare": "husky"
+  }
+}
