@@ -99,7 +99,7 @@ describe( `MetricTile`, () => {
     } )
 
     it( `does not show unit when unit is empty`, () => {
-        const { container } = render( <MetricTile { ...base_props } unit="" /> )
+        render( <MetricTile { ...base_props } unit="" /> )
         // Should not have any text that looks like "bpm"
         expect( screen.queryByText( `bpm` ) ).toBeNull()
     } )
