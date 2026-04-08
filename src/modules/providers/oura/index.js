@@ -20,7 +20,7 @@ export default {
         { id: `sleep_score`, label: `Sleep Score`, unit: `` },
         { id: `resting_hr`, label: `Resting HR`, unit: `bpm` },
         { id: `spo2`, label: `SpO2`, unit: `%` },
-        { id: `body_temp_dev`, label: `Temp Deviation`, unit: `\u00B0C` },
+        { id: `body_temp_dev`, label: `Temp Deviation`, unit: `C` },
     ],
 
     // OAuth configuration

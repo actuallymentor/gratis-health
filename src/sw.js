@@ -135,7 +135,8 @@ const compute_std_dev = ( values ) => {
 
 const evaluate_alert_sw = ( threshold_sigma, history_values, current_value ) => {
 
-    if( !history_values.length || current_value == null ) {
+    // Need at least 3 data points for meaningful statistics (must match evaluate.js)
+    if( history_values.length < 3 || current_value == null ) {
         return { status: `grey`, z_score: 0, mean: 0, std_dev: 0, current_value }
     }
 

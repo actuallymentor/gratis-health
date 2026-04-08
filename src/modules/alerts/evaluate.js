@@ -10,8 +10,8 @@ import { compute_z_score } from '../stats/index.js'
  */
 export const evaluate_alert = ( alert, history_values, current_value ) => {
 
-    // Not enough data to evaluate
-    if( !history_values.length || current_value == null ) {
+    // Not enough data to evaluate — need at least 3 data points for meaningful statistics
+    if( history_values.length < 3 || current_value == null ) {
         return {
             status: `grey`,
             z_score: 0,

@@ -34,17 +34,17 @@ describe( `AlertCard`, () => {
     beforeEach( () => vi.clearAllMocks() )
 
 
-    it( `displays the alert as a readable sentence`, () => {
+    it( `displays the alert as a readable sentence with provider name`, () => {
         render( <AlertCard alert={ make_alert() } on_toggle={ mock_toggle } on_edit={ mock_edit } on_delete={ mock_delete } /> )
-        expect( screen.getByText( `Heart Rate` ) ).toBeTruthy()
+        expect( screen.getByText( `Heart Rate (Oura Ring)` ) ).toBeTruthy()
         expect( screen.getByText( /2σ/ ) ).toBeTruthy()
         expect( screen.getByText( /7 days/ ) ).toBeTruthy()
         expect( screen.getByText( /09:00/ ) ).toBeTruthy()
     } )
 
-    it( `shows metric label from registry, not raw metric_id`, () => {
+    it( `shows metric label with provider name from registry`, () => {
         render( <AlertCard alert={ make_alert( { metric_id: `hrv` } ) } on_toggle={ mock_toggle } on_edit={ mock_edit } on_delete={ mock_delete } /> )
-        expect( screen.getByText( `HRV (rMSSD)` ) ).toBeTruthy()
+        expect( screen.getByText( `HRV (rMSSD) (Oura Ring)` ) ).toBeTruthy()
     } )
 
     it( `falls back to metric_id when not found in registry`, () => {
@@ -88,7 +88,7 @@ describe( `AlertCard`, () => {
         const evaluation = { status: `red`, z_score: 2.5, mean: 70, std_dev: 5, current_value: 82, checked_at: Date.now() }
         render( <AlertCard alert={ make_alert() } evaluation={ evaluation } on_toggle={ mock_toggle } on_edit={ mock_edit } on_delete={ mock_delete } /> )
         // StatusDot should be rendered — we verify the component doesn't crash
-        expect( screen.getByText( `Heart Rate` ) ).toBeTruthy()
+        expect( screen.getByText( `Heart Rate (Oura Ring)` ) ).toBeTruthy()
     } )
 
     it( `renders grey status dot when no evaluation provided`, () => {

@@ -92,7 +92,7 @@ export default function AlertCard( { alert, evaluation, on_toggle, on_edit, on_d
 
     const all_metrics = get_all_metrics()
     const metric = all_metrics.find( m => m.id === alert.metric_id && m.provider_id === alert.provider_id )
-    const metric_label = metric?.label || alert.metric_id
+    const metric_label = metric ? `${ metric.label } (${ metric.provider_name })` : alert.metric_id
     const lookback_label = LOOKBACK_LABELS[ alert.lookback_days ] || `${ alert.lookback_days } days`
 
     return <Card $disabled={ !alert.enabled }>

@@ -18,6 +18,11 @@ describe( `evaluate_alert`, () => {
         expect( result.status ).toBe( `grey` )
     } )
 
+    it( `returns grey when fewer than 3 data points`, () => {
+        const result = evaluate_alert( { threshold_sigma: 2 }, [ 50, 60 ], 70 )
+        expect( result.status ).toBe( `grey` )
+    } )
+
     it( `returns green when z-score is below 1.0`, () => {
         // Values with mean=50, current=50 => z=0
         const result = evaluate_alert( { threshold_sigma: 2 }, [ 45, 50, 55 ], 50 )
@@ -45,11 +50,8 @@ describe( `evaluate_alert`, () => {
 
     it( `returns red when z-score equals exactly the threshold`, () => {
         // Craft data where z = exactly 2: mean=100, std=10, value=120
-        // [90, 100, 110] => mean=100, std=8.165
-        // We need std=10 exactly. Use [80, 100, 120] => mean=100, std=16.33
-        // Actually let's just use many values: all 100 except we compute
-        // Use [90, 110] => mean=100, std=10
-        const result = evaluate_alert( { threshold_sigma: 2 }, [ 90, 110 ], 120 )
+        // [90, 90, 110, 110] => mean=100, variance=(100+100+100+100)/4=100, std=10
+        const result = evaluate_alert( { threshold_sigma: 2 }, [ 90, 90, 110, 110 ], 120 )
         // z = |120-100|/10 = 2.0 exactly
         expect( result.status ).toBe( `red` )
         expect( result.z_score ).toBe( 2.0 )

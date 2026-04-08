@@ -54,21 +54,24 @@ export default function SettingsPage() {
     const notifications_enabled = use_settings_store( s => s.notifications_enabled )
     const update_setting = use_settings_store( s => s.update_setting )
 
+    const permission = get_permission()
+
     const toggle_notifications = async () => {
 
         if( !notifications_enabled ) {
-            // Enabling — request permission if needed
-            const permission = get_permission()
-            if( permission === `default` ) await request_permission()
+            // Re-read permission in case it changed since render
+            const current_permission = get_permission()
+
+            // Request permission if not yet decided
+            if( current_permission === `default` ) await request_permission()
+
+            // If permission was denied, user must fix it in browser settings
+            if( current_permission === `denied` ) return
         }
 
         update_setting( `notifications_enabled`, !notifications_enabled )
 
     }
-
-    const permission = typeof window !== `undefined` && `Notification` in window
-        ? Notification.permission
-        : `unavailable`
 
     return <>
 
@@ -90,12 +93,15 @@ export default function SettingsPage() {
                 <SettingLabel>
                     <SettingName>Browser Notifications</SettingName>
                     <SettingDescription>
-                        Permission: { permission } | { notifications_enabled ? `Enabled` : `Disabled` }
+                        { permission === `denied`
+                            ? `Permission blocked \u2014 enable notifications in your browser settings to use this feature.`
+                            : <>Permission: { permission } | { notifications_enabled ? `Enabled` : `Disabled` }</> }
                     </SettingDescription>
                 </SettingLabel>
                 <Button
                     variant={ notifications_enabled ? `secondary` : `primary` }
                     onClick={ toggle_notifications }
+                    disabled={ permission === `denied` && !notifications_enabled }
                 >
                     { notifications_enabled ? `Disable` : `Enable` }
                 </Button>

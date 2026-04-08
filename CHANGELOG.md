@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.2] - 2026-04-08
+
+### Added
+- Provider name shown in AlertCard sentences (e.g. "Heart Rate (Oura Ring)")
+- use_alerts hook now exports load_alerts, set_evaluation, merge_evaluations
+- Notification permission denied state shows guidance and disables Enable button
+- Minimum 3 data points required for z-score evaluation (prevents meaningless stats)
+
+### Fixed
+- body_temp_dev unit changed from °C to C to match spec
+- Notification toggle no longer silently fails when browser permission is denied
+- SW evaluate_alert_sw now requires 3 data points (matches foreground logic)
+
 ## [0.4.1] - 2026-04-08
 
 ### Added

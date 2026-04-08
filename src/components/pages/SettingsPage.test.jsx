@@ -115,4 +115,20 @@ describe( `SettingsPage`, () => {
         expect( mock_request_permission ).not.toHaveBeenCalled()
     } )
 
+    it( `shows blocked message and disables Enable button when permission is denied`, () => {
+        mock_notifications_enabled = false
+        mock_get_permission.mockReturnValue( `denied` )
+        render( <SettingsPage /> )
+        expect( screen.getByText( /Permission blocked/ ) ).toBeTruthy()
+        expect( screen.getByText( `Enable` ).disabled ).toBe( true )
+    } )
+
+    it( `does not enable notifications when permission is denied`, () => {
+        mock_notifications_enabled = false
+        mock_get_permission.mockReturnValue( `denied` )
+        render( <SettingsPage /> )
+        fireEvent.click( screen.getByText( `Enable` ) )
+        expect( mock_update_setting ).not.toHaveBeenCalled()
+    } )
+
 } )
