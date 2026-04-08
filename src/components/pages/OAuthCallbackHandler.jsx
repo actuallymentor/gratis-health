@@ -1,8 +1,15 @@
 import { useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import styled from 'styled-components'
 import toast from 'react-hot-toast'
 import { log } from 'mentie'
 import { use_provider_store } from '../../stores/provider_store.js'
+
+const LoadingMessage = styled.p`
+    color: var(--color-text-muted);
+    text-align: center;
+    padding: var(--space-3xl);
+`
 
 /**
  * Parse the URL hash fragment into key-value pairs
@@ -88,8 +95,6 @@ export default function OAuthCallbackHandler() {
     }, [] )
 
     // Brief loading state while processing
-    return <p style={ { color: `var(--color-text-muted)`, textAlign: `center`, padding: `var(--space-3xl)` } }>
-        Connecting...
-    </p>
+    return <LoadingMessage>Connecting...</LoadingMessage>
 
 }

@@ -34,6 +34,10 @@ const Accent = styled.span`
     color: var(--color-accent);
 `
 
+const CustomLookbackInput = styled( Input )`
+    width: 80px;
+`
+
 const SIGMA_OPTIONS = [ 1, 1.5, 2, 2.5, 3, 3.5, 4 ]
 const LOOKBACK_OPTIONS = [
     { value: 7, label: `7 days` },
@@ -167,14 +171,13 @@ export default function AlertForm( { editing_alert = null, on_cancel } ) {
             ) }
         </Select>
 
-        { is_custom_lookback && <Input
+        { is_custom_lookback && <CustomLookbackInput
             type="number"
             min={ 1 }
             max={ 365 }
             value={ custom_lookback }
             onChange={ e => set_custom_lookback( e.target.value ) }
             placeholder="days"
-            style={ { width: `80px` } }
         /> }
 
         { is_custom_lookback && <Label>days</Label> }

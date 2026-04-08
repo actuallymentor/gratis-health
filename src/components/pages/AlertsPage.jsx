@@ -24,6 +24,10 @@ const List = styled.div`
     gap: var(--space-m);
 `
 
+const FormWrapper = styled.div`
+    margin-bottom: var(--space-xl);
+`
+
 /**
  * Alerts page — list, create, edit, and manage alerts
  * @param {Object} props
@@ -49,17 +53,17 @@ export default function AlertsPage( { create_mode = false } ) {
         </Header>
 
         { /* Alert creation form */ }
-        { create_mode && <div style={ { marginBottom: `var(--space-xl)` } }>
+        { create_mode && <FormWrapper>
             <AlertForm />
-        </div> }
+        </FormWrapper> }
 
         { /* Alert edit form */ }
-        { editing_alert && <div style={ { marginBottom: `var(--space-xl)` } }>
+        { editing_alert && <FormWrapper>
             <AlertForm
                 editing_alert={ editing_alert }
                 on_cancel={ () => set_editing_id( undefined ) }
             />
-        </div> }
+        </FormWrapper> }
 
         { /* Alert list */ }
         { alerts.length > 0 && <List>

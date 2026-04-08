@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.1] - 2026-04-08
+
+### Fixed
+- Replace all inline styles with styled-components for spec compliance (84e8a74)
+- Use destructuring in check_worker test per linter preference (84e8a74)
+
 ## [0.5.0] - 2026-04-08
 
 ### Added

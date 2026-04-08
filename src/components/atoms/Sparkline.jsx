@@ -1,4 +1,9 @@
 import { useMemo } from 'react'
+import styled from 'styled-components'
+
+const StyledSvg = styled.svg`
+    display: block;
+`
 
 const CHART_WIDTH = 200
 const CHART_HEIGHT = 60
@@ -49,12 +54,11 @@ export default function Sparkline( { data_points = [], mean, std_dev, threshold_
 
     const line_color = color || `var(--color-accent)`
 
-    return <svg
+    return <StyledSvg
         viewBox={ `0 0 ${ CHART_WIDTH } ${ CHART_HEIGHT }` }
         width="100%"
         height={ CHART_HEIGHT }
         preserveAspectRatio="none"
-        style={ { display: `block` } }
     >
 
         { /* Threshold sigma band (outer) */ }
@@ -99,6 +103,6 @@ export default function Sparkline( { data_points = [], mean, std_dev, threshold_
             strokeLinecap="round"
         />
 
-    </svg>
+    </StyledSvg>
 
 }

@@ -137,7 +137,7 @@ describe( `check_worker message handler`, () => {
             alerts: [ { id: `a1`, threshold_sigma: 2, history_values: [ 70 ], current_value: 70 } ],
         }, post )
 
-        const result = post.mock.calls[ 0 ][ 0 ].result
+        const { result } = post.mock.calls[ 0 ][ 0 ]
         expect( result.checked_at ).toBeGreaterThanOrEqual( before )
         expect( result.checked_at ).toBeLessThanOrEqual( Date.now() )
     } )
