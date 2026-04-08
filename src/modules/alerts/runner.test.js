@@ -191,6 +191,68 @@ describe( `run_alert_check`, () => {
         expect( result.checked_at ).toBeGreaterThanOrEqual( before )
     } )
 
+    // Current value edge cases
+
+    it( `correctly evaluates when current_value is 0 (not null)`, async () => {
+        mock_provider.validate_token.mockResolvedValue( { valid: true } )
+        get_latest_metric_point.mockResolvedValue( { timestamp: Date.now() } )
+        query_metric_range.mockResolvedValue( [
+            { value: 50, timestamp: Date.now() - 86_400_000 },
+            { value: 40, timestamp: Date.now() - 43_200_000 },
+            { value: 0, timestamp: Date.now() },
+        ] )
+        evaluate_alert.mockReturnValue( { status: `red`, z_score: 3.0, mean: 30, std_dev: 10, current_value: 0 } )
+
+        const result = await run_alert_check( mock_alert )
+        // Should pass 0 as current_value — not treat it as null/missing
+        expect( evaluate_alert ).toHaveBeenCalledWith( { threshold_sigma: 2 }, [ 50, 40, 0 ], 0 )
+        expect( result.status ).toBe( `red` )
+    } )
+
+    it( `returns grey when history is empty (no data in lookback window)`, async () => {
+        mock_provider.validate_token.mockResolvedValue( { valid: true } )
+        get_latest_metric_point.mockResolvedValue( { timestamp: Date.now() } )
+        query_metric_range.mockResolvedValue( [] )
+        evaluate_alert.mockReturnValue( { status: `grey`, z_score: 0, mean: 0, std_dev: 0, current_value: null } )
+
+        const result = await run_alert_check( mock_alert )
+        expect( evaluate_alert ).toHaveBeenCalledWith( { threshold_sigma: 2 }, [], null )
+    } )
+
+    it( `notification body includes direction "above" when value > mean`, async () => {
+        mock_provider.validate_token.mockResolvedValue( { valid: true } )
+        get_latest_metric_point.mockResolvedValue( { timestamp: Date.now() } )
+        query_metric_range.mockResolvedValue( [ { value: 75, timestamp: Date.now() } ] )
+        evaluate_alert.mockReturnValue( { status: `red`, z_score: 2.5, mean: 50, std_dev: 10, current_value: 75 } )
+
+        await run_alert_check( mock_alert )
+        expect( send_notification ).toHaveBeenCalledWith(
+            expect.objectContaining( {
+                body: expect.stringContaining( `above` ),
+            } )
+        )
+    } )
+
+    it( `notification body includes direction "below" when value < mean`, async () => {
+        mock_provider.validate_token.mockResolvedValue( { valid: true } )
+        get_latest_metric_point.mockResolvedValue( { timestamp: Date.now() } )
+        query_metric_range.mockResolvedValue( [ { value: 25, timestamp: Date.now() } ] )
+        evaluate_alert.mockReturnValue( { status: `red`, z_score: 2.5, mean: 50, std_dev: 10, current_value: 25 } )
+
+        await run_alert_check( mock_alert )
+        expect( send_notification ).toHaveBeenCalledWith(
+            expect.objectContaining( {
+                body: expect.stringContaining( `below` ),
+            } )
+        )
+    } )
+
+    it( `returns grey when providers_data is null`, async () => {
+        get_local.mockReturnValue( null )
+        const result = await run_alert_check( mock_alert )
+        expect( result.status ).toBe( `grey` )
+    } )
+
     // Error handling
 
     it( `returns grey when an error occurs during evaluation`, async () => {
@@ -199,6 +261,26 @@ describe( `run_alert_check`, () => {
 
         const result = await run_alert_check( mock_alert )
         expect( result.status ).toBe( `grey` )
+    } )
+
+    it( `returns grey when fetch_metric throws`, async () => {
+        mock_provider.validate_token.mockResolvedValue( { valid: true } )
+        get_latest_metric_point.mockResolvedValue( null )
+        mock_provider.fetch_metric.mockRejectedValue( new Error( `API 500` ) )
+
+        const result = await run_alert_check( mock_alert )
+        expect( result.status ).toBe( `grey` )
+        expect( result.checked_at ).toBeDefined()
+    } )
+
+    it( `does not send notification for orange status`, async () => {
+        mock_provider.validate_token.mockResolvedValue( { valid: true } )
+        get_latest_metric_point.mockResolvedValue( { timestamp: Date.now() } )
+        query_metric_range.mockResolvedValue( [ { value: 60, timestamp: Date.now() } ] )
+        evaluate_alert.mockReturnValue( { status: `orange`, z_score: 1.5, mean: 50, std_dev: 10, current_value: 60 } )
+
+        await run_alert_check( mock_alert )
+        expect( send_notification ).not.toHaveBeenCalled()
     } )
 
 } )

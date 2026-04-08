@@ -112,4 +112,54 @@ describe( `OAuthCallbackHandler`, () => {
         expect( screen.getByText( `Connecting...` ) ).toBeTruthy()
     } )
 
+    // Robustness edge cases
+
+    it( `handles hash with only access_token (no other params)`, () => {
+        window.location.hash = `#access_token=minimal_token`
+        render( <OAuthCallbackHandler /> )
+        expect( mock_connect_provider ).toHaveBeenCalledWith( `oura`, expect.objectContaining( {
+            access_token: `minimal_token`,
+            connected: true,
+        } ) )
+    } )
+
+    it( `parses scopes from scope parameter`, () => {
+        window.location.hash = `#access_token=tok&scope=daily heartrate spo2`
+        render( <OAuthCallbackHandler /> )
+        const [ , call_args ] = mock_connect_provider.mock.calls[ 0 ]
+        expect( call_args.scopes ).toEqual( [ `daily`, `heartrate`, `spo2` ] )
+    } )
+
+    it( `returns empty scopes array when scope param is absent`, () => {
+        window.location.hash = `#access_token=tok&expires_in=3600`
+        render( <OAuthCallbackHandler /> )
+        const [ , call_args ] = mock_connect_provider.mock.calls[ 0 ]
+        expect( call_args.scopes ).toEqual( [] )
+    } )
+
+    it( `handles hash with special characters in token`, () => {
+        window.location.hash = `#access_token=abc123-def_456.ghi&expires_in=3600`
+        render( <OAuthCallbackHandler /> )
+        expect( mock_connect_provider ).toHaveBeenCalledWith( `oura`, expect.objectContaining( {
+            access_token: `abc123-def_456.ghi`,
+        } ) )
+    } )
+
+    it( `allows token when state param present but no stored state (skips CSRF check)`, () => {
+        // When sessionStorage has no state, the code skips validation (state && stored_state check)
+        window.location.hash = `#access_token=tok&state=some_state&expires_in=3600`
+        render( <OAuthCallbackHandler /> )
+        // Should proceed normally — not error
+        expect( mock_connect_provider ).toHaveBeenCalled()
+        expect( toast.error ).not.toHaveBeenCalled()
+    } )
+
+    it( `replaces URL hash after successful processing`, () => {
+        const replace_state_spy = vi.spyOn( window.history, `replaceState` )
+        window.location.hash = `#access_token=tok&expires_in=3600`
+        render( <OAuthCallbackHandler /> )
+        expect( replace_state_spy ).toHaveBeenCalled()
+        replace_state_spy.mockRestore()
+    } )
+
 } )

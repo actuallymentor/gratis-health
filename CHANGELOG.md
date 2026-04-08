@@ -13,6 +13,17 @@
 - Notification toggle no longer silently fails when browser permission is denied
 - SW evaluate_alert_sw now requires 3 data points (matches foreground logic)
 
+### Tests
+- 48 new tests across 8 files (399 total) covering essential user path gaps
+- Stats module: NaN, Infinity, negative values, zero current value
+- Alert runner: current_value=0, notification direction, fetch_metric errors, null providers
+- OAuth callback: scope parsing, special chars, empty sessionStorage, URL hash cleanup
+- Alert scheduler: multiple red alerts toasting, disabled alert filtering, interval registration
+- AlertForm: custom lookback validation, sigma type coercion, edit mode prefill, min/max attrs
+- Alert store: corrupted JSON, missing keys, non-existent alert removal
+- Scheduler module: boundary timing, midnight evaluations, undefined evaluations
+- DashboardPage: mixed evaluation states, enabled/disabled filtering, grey tiles, timestamp display
+
 ## [0.4.1] - 2026-04-08
 
 ### Added

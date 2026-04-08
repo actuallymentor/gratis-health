@@ -28,6 +28,33 @@ describe( `alert_store`, () => {
             expect( use_alert_store.getState().evaluations ).toEqual( stored_evals )
         } )
 
+        it( `handles corrupted alerts JSON gracefully`, async () => {
+            localStorage.setItem( `ghm_alerts`, `{invalid json` )
+            // get_local returns null for invalid JSON — store falls back to []
+            await use_alert_store.getState().load_alerts()
+            expect( use_alert_store.getState().alerts ).toEqual( [] )
+        } )
+
+        it( `handles corrupted evaluations JSON gracefully`, async () => {
+            const stored_alerts = [ { id: `a1`, metric_id: `hrv` } ]
+            localStorage.setItem( `ghm_alerts`, JSON.stringify( stored_alerts ) )
+            localStorage.setItem( `ghm_evaluations`, `not-json` )
+
+            await use_alert_store.getState().load_alerts()
+            expect( use_alert_store.getState().alerts ).toEqual( stored_alerts )
+            // Evaluations should fall back to empty object
+            expect( use_alert_store.getState().evaluations ).toEqual( {} )
+        } )
+
+        it( `loads empty evaluations when evaluations key is missing`, async () => {
+            const stored_alerts = [ { id: `a1`, metric_id: `hrv` } ]
+            localStorage.setItem( `ghm_alerts`, JSON.stringify( stored_alerts ) )
+            // No evaluations key in localStorage
+
+            await use_alert_store.getState().load_alerts()
+            expect( use_alert_store.getState().evaluations ).toEqual( {} )
+        } )
+
     } )
 
     describe( `add_alert`, () => {
@@ -121,6 +148,16 @@ describe( `alert_store`, () => {
             expect( use_alert_store.getState().alerts[ 0 ].enabled ).toBe( false )
             use_alert_store.getState().toggle_alert( alert.id )
             expect( use_alert_store.getState().alerts[ 0 ].enabled ).toBe( true )
+        } )
+
+    } )
+
+    describe( `remove_alert (edge cases)`, () => {
+
+        it( `is a no-op when removing a non-existent alert id`, () => {
+            use_alert_store.getState().add_alert( { provider_id: `oura`, metric_id: `hrv`, threshold_sigma: 2, lookback_days: 7, check_time: `09:00` } )
+            use_alert_store.getState().remove_alert( `nonexistent` )
+            expect( use_alert_store.getState().alerts ).toHaveLength( 1 )
         } )
 
     } )

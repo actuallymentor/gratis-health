@@ -23,6 +23,23 @@ describe( `compute_mean`, () => {
         expect( compute_mean( [ 1.5, 2.5 ] ) ).toBe( 2 )
     } )
 
+    it( `returns NaN when array contains NaN`, () => {
+        expect( compute_mean( [ 10, NaN, 20 ] ) ).toBeNaN()
+    } )
+
+    it( `returns Infinity when array contains Infinity`, () => {
+        expect( compute_mean( [ 10, Infinity ] ) ).toBe( Infinity )
+    } )
+
+    it( `handles very large numbers without overflow`, () => {
+        const big = Number.MAX_SAFE_INTEGER
+        expect( compute_mean( [ big, big ] ) ).toBe( big )
+    } )
+
+    it( `handles all zeros`, () => {
+        expect( compute_mean( [ 0, 0, 0 ] ) ).toBe( 0 )
+    } )
+
 } )
 
 describe( `compute_std_dev`, () => {
@@ -48,6 +65,15 @@ describe( `compute_std_dev`, () => {
     it( `computes std dev for two values`, () => {
         // [0, 10] -> mean=5, diffs=[-5, 5], variance=25, std_dev=5
         expect( compute_std_dev( [ 0, 10 ] ) ).toBe( 5 )
+    } )
+
+    it( `returns NaN when array contains NaN`, () => {
+        expect( compute_std_dev( [ 10, NaN, 20 ] ) ).toBeNaN()
+    } )
+
+    it( `handles negative values correctly`, () => {
+        // [-10, -20, -30] => mean=-20, diffs=[10,0,-10], variance=200/3=66.67, std=8.165
+        expect( compute_std_dev( [ -10, -20, -30 ] ) ).toBeCloseTo( 8.165, 2 )
     } )
 
 } )
@@ -82,6 +108,29 @@ describe( `compute_z_score`, () => {
         const result = compute_z_score( 100, [ 10, 20, 30 ] )
         expect( result.mean ).toBe( 20 )
         expect( result.std_dev ).toBeCloseTo( 8.165, 2 )
+    } )
+
+    it( `returns z_score 0 when history has only one element (std_dev is 0)`, () => {
+        const result = compute_z_score( 100, [ 50 ] )
+        expect( result.z_score ).toBe( 0 )
+        expect( result.std_dev ).toBe( 0 )
+    } )
+
+    it( `returns NaN z_score when history contains NaN`, () => {
+        const result = compute_z_score( 50, [ 10, NaN, 30 ] )
+        expect( result.z_score ).toBeNaN()
+    } )
+
+    it( `handles current value of 0 (not null)`, () => {
+        const result = compute_z_score( 0, [ 10, 20, 30 ] )
+        expect( result.z_score ).toBeCloseTo( 2.449, 2 )
+        expect( result.mean ).toBe( 20 )
+    } )
+
+    it( `handles negative current value`, () => {
+        const result = compute_z_score( -10, [ 10, 20, 30 ] )
+        // z = |-10 - 20| / 8.165 = 30 / 8.165 = 3.674
+        expect( result.z_score ).toBeCloseTo( 3.674, 2 )
     } )
 
 } )

@@ -104,4 +104,59 @@ describe( `get_due_alerts`, () => {
         expect( due[ 0 ].id ).toBe( `a1` )
     } )
 
+    it( `includes alert at exact check_time (boundary — now equals check_time)`, () => {
+        const alerts = [ make_alert( { check_time: `09:00` } ) ]
+        const now = new Date()
+        now.setHours( 9, 0, 0, 0 ) // Exactly at check_time
+        // now >= check_time check: Date comparison should include exact match
+        // format_check_time returns same time, so now < check_time is false
+        const due = get_due_alerts( alerts, {}, now )
+        expect( due ).toHaveLength( 1 )
+    } )
+
+    it( `excludes alert 1 minute before check_time`, () => {
+        const alerts = [ make_alert( { check_time: `09:00` } ) ]
+        const now = new Date()
+        now.setHours( 8, 59, 0, 0 )
+        expect( get_due_alerts( alerts, {}, now ) ).toHaveLength( 0 )
+    } )
+
+    it( `handles evaluation at exactly midnight (start of today)`, () => {
+        const alerts = [ make_alert( { id: `a1`, check_time: `09:00` } ) ]
+        const now = new Date()
+        now.setHours( 10, 0, 0, 0 )
+
+        // Evaluation at exactly midnight today
+        const midnight = new Date( now )
+        midnight.setHours( 0, 0, 0, 0 )
+        const evaluations = { a1: { checked_at: midnight.getTime() } }
+
+        // Evaluation at midnight is > today_start_ts (they're equal), so it should still count as today
+        // Actually midnight.getTime() === today_start.getTime(), so checked_at > today_start_ts is false
+        // meaning the alert IS considered due (not evaluated today)
+        const due = get_due_alerts( alerts, evaluations, now )
+        expect( due ).toHaveLength( 1 )
+    } )
+
+    it( `handles empty evaluations object`, () => {
+        const alerts = [ make_alert( { check_time: `09:00` } ) ]
+        const now = new Date()
+        now.setHours( 10, 0, 0, 0 )
+        expect( get_due_alerts( alerts, {}, now ) ).toHaveLength( 1 )
+    } )
+
+    it( `handles undefined evaluations`, () => {
+        const alerts = [ make_alert( { check_time: `09:00` } ) ]
+        const now = new Date()
+        now.setHours( 10, 0, 0, 0 )
+        expect( get_due_alerts( alerts, undefined, now ) ).toHaveLength( 1 )
+    } )
+
+    it( `handles late-night check_time (23:59) after midnight`, () => {
+        const alerts = [ make_alert( { check_time: `23:59` } ) ]
+        const now = new Date()
+        now.setHours( 2, 0, 0, 0 ) // 2am — before 23:59
+        expect( get_due_alerts( alerts, {}, now ) ).toHaveLength( 0 )
+    } )
+
 } )

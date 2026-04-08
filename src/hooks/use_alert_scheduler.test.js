@@ -201,10 +201,58 @@ describe( `use_alert_scheduler`, () => {
             renderHook( () => use_alert_scheduler() )
         } )
         await act( async () => {
-            await vi.advanceTimersByTimeAsync( 100 ) 
+            await vi.advanceTimersByTimeAsync( 100 )
         } )
 
         expect( mock_toast_error ).not.toHaveBeenCalled()
+    } )
+
+    // Multiple alerts and error recovery
+
+    it( `toasts each red alert when multiple are due`, async () => {
+        const alert_2 = { ...mock_alert, id: `a2`, metric_id: `heart_rate` }
+        const red_result = { status: `red`, z_score: 2.5, mean: 70, std_dev: 5, current_value: 82, checked_at: Date.now() }
+        mock_get_due_alerts.mockReturnValue( [ mock_alert, alert_2 ] )
+        mock_run_alert_check.mockResolvedValue( red_result )
+
+        Object.defineProperty( document, `visibilityState`, { value: `visible`, writable: true } )
+
+        await act( async () => {
+            renderHook( () => use_alert_scheduler() )
+        } )
+        await act( async () => {
+            await vi.advanceTimersByTimeAsync( 100 )
+        } )
+
+        // Both alerts should produce a toast
+        expect( mock_toast_error ).toHaveBeenCalledTimes( 2 )
+    } )
+
+    it( `skips disabled alerts (filtered before get_due_alerts)`, async () => {
+        const disabled_alert = { ...mock_alert, enabled: false }
+        const { use_alert_store } = await import( `../stores/alert_store.js` )
+        use_alert_store.getState.mockReturnValue( {
+            alerts: [ disabled_alert ],
+            evaluations: {},
+            set_evaluation: mock_set_evaluation,
+        } )
+        mock_get_due_alerts.mockReturnValue( [] )
+
+        await act( async () => {
+            renderHook( () => use_alert_scheduler() )
+        } )
+        await act( async () => {
+            await vi.advanceTimersByTimeAsync( 100 )
+        } )
+
+        expect( mock_run_alert_check ).not.toHaveBeenCalled()
+    } )
+
+    it( `registers a 60-second repeating interval`, () => {
+        const set_interval_spy = vi.spyOn( global, `setInterval` )
+        renderHook( () => use_alert_scheduler() )
+        expect( set_interval_spy ).toHaveBeenCalledWith( expect.any( Function ), 60_000 )
+        set_interval_spy.mockRestore()
     } )
 
 } )

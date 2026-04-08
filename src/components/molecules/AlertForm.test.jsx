@@ -175,4 +175,102 @@ describe( `AlertForm`, () => {
         expect( mock_on_cancel ).toHaveBeenCalled()
     } )
 
+    // Custom lookback validation
+
+    it( `shows custom lookback input when Custom is selected`, () => {
+        render( <AlertForm /> )
+        const selects = screen.getAllByRole( `combobox` )
+        // Third select is the lookback dropdown
+        const lookback_select = selects[ 2 ]
+        fireEvent.change( lookback_select, { target: { value: `custom` } } )
+        expect( screen.getByPlaceholderText( `days` ) ).toBeTruthy()
+    } )
+
+    it( `rejects custom lookback with empty value`, () => {
+        render( <AlertForm /> )
+        // Select a metric first
+        const [ metric_select ] = screen.getAllByRole( `combobox` )
+        fireEvent.change( metric_select, { target: { value: `oura:hrv` } } )
+
+        // Switch to custom lookback
+        const selects = screen.getAllByRole( `combobox` )
+        fireEvent.change( selects[ 2 ], { target: { value: `custom` } } )
+
+        // Submit without entering a value
+        fireEvent.click( screen.getByText( `Create Alert` ) )
+        expect( toast.error ).toHaveBeenCalledWith( `Please enter a valid lookback period` )
+        expect( mock_add_alert ).not.toHaveBeenCalled()
+    } )
+
+    it( `has min=1 constraint on custom lookback input to prevent invalid values`, () => {
+        render( <AlertForm /> )
+        const selects = screen.getAllByRole( `combobox` )
+        fireEvent.change( selects[ 2 ], { target: { value: `custom` } } )
+
+        const custom_input = screen.getByPlaceholderText( `days` )
+        // HTML5 validation prevents 0 or negative values via min=1 attribute
+        expect( custom_input.getAttribute( `min` ) ).toBe( `1` )
+        expect( custom_input.getAttribute( `max` ) ).toBe( `365` )
+    } )
+
+    it( `accepts valid custom lookback`, () => {
+        render( <AlertForm /> )
+        const [ metric_select ] = screen.getAllByRole( `combobox` )
+        fireEvent.change( metric_select, { target: { value: `oura:hrv` } } )
+
+        const selects = screen.getAllByRole( `combobox` )
+        fireEvent.change( selects[ 2 ], { target: { value: `custom` } } )
+
+        const custom_input = screen.getByPlaceholderText( `days` )
+        fireEvent.change( custom_input, { target: { value: `45` } } )
+
+        fireEvent.click( screen.getByText( `Create Alert` ) )
+        expect( mock_add_alert ).toHaveBeenCalledWith( expect.objectContaining( {
+            lookback_days: 45,
+        } ) )
+    } )
+
+    it( `converts sigma to number before saving`, () => {
+        render( <AlertForm /> )
+        const [ metric_select ] = screen.getAllByRole( `combobox` )
+        fireEvent.change( metric_select, { target: { value: `oura:hrv` } } )
+
+        // Change sigma to 3
+        const selects = screen.getAllByRole( `combobox` )
+        fireEvent.change( selects[ 1 ], { target: { value: `3` } } )
+
+        fireEvent.click( screen.getByText( `Create Alert` ) )
+        expect( mock_add_alert ).toHaveBeenCalledWith( expect.objectContaining( {
+            threshold_sigma: 3,
+        } ) )
+        // Verify it's a number, not a string
+        const saved = mock_add_alert.mock.calls[ 0 ][ 0 ]
+        expect( typeof saved.threshold_sigma ).toBe( `number` )
+    } )
+
+    it( `pre-fills custom lookback correctly in edit mode`, () => {
+        const editing_alert = {
+            id: `a1`,
+            provider_id: `oura`,
+            metric_id: `hrv`,
+            threshold_sigma: 2,
+            lookback_days: 45,  // Custom — not a preset
+            check_time: `09:00`,
+        }
+
+        render( <AlertForm editing_alert={ editing_alert } on_cancel={ mock_on_cancel } /> )
+        // The custom input should be visible and pre-filled
+        const custom_input = screen.getByPlaceholderText( `days` )
+        expect( custom_input.value ).toBe( `45` )
+    } )
+
+    it( `does not request notification permission when already granted`, () => {
+        get_permission.mockReturnValue( `granted` )
+        render( <AlertForm /> )
+        const [ metric_select ] = screen.getAllByRole( `combobox` )
+        fireEvent.change( metric_select, { target: { value: `oura:hrv` } } )
+        fireEvent.click( screen.getByText( `Create Alert` ) )
+        expect( request_permission ).not.toHaveBeenCalled()
+    } )
+
 } )
