@@ -2,6 +2,10 @@
 
 ## [0.5.1] - 2026-04-08
 
+### Added
+- use_alerts hook tests (8 tests) covering all CRUD ops and evaluation merging
+- use_provider hook tests (8 tests) covering connection lifecycle and isolation
+
 ### Fixed
 - Replace all inline styles with styled-components for spec compliance (84e8a74)
 - Use destructuring in check_worker test per linter preference (84e8a74)
