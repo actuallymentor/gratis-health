@@ -59,13 +59,13 @@ export default function SettingsPage() {
     const toggle_notifications = async () => {
 
         if( !notifications_enabled ) {
-            // Re-read permission in case it changed since render
-            const current_permission = get_permission()
 
             // Request permission if not yet decided
+            let current_permission = get_permission()
             if( current_permission === `default` ) await request_permission()
 
-            // If permission was denied, user must fix it in browser settings
+            // Re-read after prompt — user may have denied
+            current_permission = get_permission()
             if( current_permission === `denied` ) return
         }
 

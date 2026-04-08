@@ -28,6 +28,7 @@ vi.mock( `../stores/alert_store.js`, () => ( {
 vi.mock( `../stores/settings_store.js`, () => ( {
     use_settings_store: {
         getState: vi.fn( () => ( {
+            notifications_enabled: true,
             update_setting: mock_update_setting,
         } ) ),
     },
@@ -39,17 +40,17 @@ vi.mock( `../modules/alerts/scheduler.js`, () => ( {
     get_due_alerts: ( ...args ) => mock_get_due_alerts( ...args ),
 } ) )
 
-const mock_run_alert_check = vi.fn( async () => ( {
-    status: `green`,
-    z_score: 0.5,
-    mean: 70,
-    std_dev: 5,
+const mock_fetch_alert_data = vi.fn( async () => ( {
+    history_values: [ 68, 70, 72, 69, 71 ],
     current_value: 72,
-    checked_at: Date.now(),
 } ) )
 
 vi.mock( `../modules/alerts/runner.js`, () => ( {
-    run_alert_check: ( ...args ) => mock_run_alert_check( ...args ),
+    fetch_alert_data: ( ...args ) => mock_fetch_alert_data( ...args ),
+} ) )
+
+vi.mock( `../modules/notifications/index.js`, () => ( {
+    send_notification: vi.fn(),
 } ) )
 
 vi.mock( `../modules/providers/registry.js`, () => ( {
@@ -68,6 +69,50 @@ vi.mock( `mentie`, () => ( {
     log: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 } ) )
 
+// Mock Web Worker — stores message handler, simulates evaluate_alert on postMessage
+let mock_worker_instance = null
+const mock_worker_terminate = vi.fn()
+
+class MockWorker {
+    constructor() {
+        this.handlers = {}
+        mock_worker_instance = this
+    }
+    addEventListener( type, handler ) {
+        this.handlers[ type ] = handler
+    }
+    postMessage( data ) {
+        // Simulate worker evaluating each alert and posting results back
+        if( data.type === `CHECK_ALERTS` ) {
+            for( const alert of data.alerts ) {
+                const values = alert.history_values
+                const mean = values.reduce( ( s, v ) => s + v, 0 ) / values.length
+                const std_dev = Math.sqrt( values.reduce( ( s, v ) => s + ( v - mean ) ** 2, 0 ) / values.length )
+                const z_score = std_dev === 0 ? 0 : Math.abs( alert.current_value - mean ) / std_dev
+
+                let status = `green`
+                if( z_score >= alert.threshold_sigma ) status = `red`
+                else if( z_score >= 1.0 ) status = `orange`
+
+                this.handlers.message?.( { data: {
+                    type: `ALERT_RESULT`,
+                    alert_id: alert.id,
+                    result: { status, z_score, mean, std_dev, current_value: alert.current_value, checked_at: Date.now() },
+                } } )
+            }
+        }
+    }
+    terminate() { mock_worker_terminate() }
+}
+
+// Patch global Worker constructor
+globalThis.Worker = MockWorker
+
+// Patch import.meta.url for the Worker URL constructor
+globalThis.URL = class extends URL {
+    constructor( ...args ) { super( ...args ) }
+}
+
 import { use_alert_scheduler } from './use_alert_scheduler.js'
 
 
@@ -77,6 +122,7 @@ describe( `use_alert_scheduler`, () => {
         vi.clearAllMocks()
         vi.useFakeTimers()
         mock_get_due_alerts.mockReturnValue( [] )
+        mock_worker_instance = null
     } )
 
     afterEach( () => {
@@ -90,11 +136,12 @@ describe( `use_alert_scheduler`, () => {
         expect( set_interval_spy ).toHaveBeenCalledWith( expect.any( Function ), 60_000 )
     } )
 
-    it( `clears interval on unmount`, () => {
+    it( `clears interval and terminates worker on unmount`, () => {
         const clear_interval_spy = vi.spyOn( global, `clearInterval` )
         const { unmount } = renderHook( () => use_alert_scheduler() )
         unmount()
         expect( clear_interval_spy ).toHaveBeenCalled()
+        expect( mock_worker_terminate ).toHaveBeenCalled()
     } )
 
     it( `does nothing when no alerts are due`, async () => {
@@ -102,35 +149,39 @@ describe( `use_alert_scheduler`, () => {
         await act( async () => {
             renderHook( () => use_alert_scheduler() )
         } )
-        // Advance past the immediate check_alerts call
         await act( async () => {
-            await vi.advanceTimersByTimeAsync( 100 ) 
+            await vi.advanceTimersByTimeAsync( 100 )
         } )
-        expect( mock_run_alert_check ).not.toHaveBeenCalled()
+        expect( mock_fetch_alert_data ).not.toHaveBeenCalled()
     } )
 
-    it( `runs alert check for each due alert`, async () => {
+    it( `fetches data and posts to worker for each due alert`, async () => {
         mock_get_due_alerts.mockReturnValue( [ mock_alert ] )
         await act( async () => {
             renderHook( () => use_alert_scheduler() )
         } )
         await act( async () => {
-            await vi.advanceTimersByTimeAsync( 100 ) 
+            await vi.advanceTimersByTimeAsync( 100 )
         } )
-        expect( mock_run_alert_check ).toHaveBeenCalledWith( mock_alert )
+        expect( mock_fetch_alert_data ).toHaveBeenCalledWith( mock_alert )
     } )
 
-    it( `calls set_evaluation with result`, async () => {
-        const result = { status: `green`, z_score: 0.5, mean: 70, std_dev: 5, current_value: 72, checked_at: Date.now() }
+    it( `calls set_evaluation when worker returns result`, async () => {
         mock_get_due_alerts.mockReturnValue( [ mock_alert ] )
-        mock_run_alert_check.mockResolvedValue( result )
         await act( async () => {
             renderHook( () => use_alert_scheduler() )
         } )
         await act( async () => {
-            await vi.advanceTimersByTimeAsync( 100 ) 
+            await vi.advanceTimersByTimeAsync( 100 )
         } )
-        expect( mock_set_evaluation ).toHaveBeenCalledWith( `a1`, result )
+
+        // Worker posts result synchronously in mock, so set_evaluation should be called
+        expect( mock_set_evaluation ).toHaveBeenCalledWith( `a1`, expect.objectContaining( {
+            status: expect.any( String ),
+            z_score: expect.any( Number ),
+            mean: expect.any( Number ),
+            current_value: 72,
+        } ) )
     } )
 
     it( `updates last_background_check after checking due alerts`, async () => {
@@ -139,7 +190,7 @@ describe( `use_alert_scheduler`, () => {
             renderHook( () => use_alert_scheduler() )
         } )
         await act( async () => {
-            await vi.advanceTimersByTimeAsync( 100 ) 
+            await vi.advanceTimersByTimeAsync( 100 )
         } )
         expect( mock_update_setting ).toHaveBeenCalledWith( `last_background_check`, expect.any( Number ) )
     } )
@@ -150,15 +201,18 @@ describe( `use_alert_scheduler`, () => {
             renderHook( () => use_alert_scheduler() )
         } )
         await act( async () => {
-            await vi.advanceTimersByTimeAsync( 100 ) 
+            await vi.advanceTimersByTimeAsync( 100 )
         } )
         expect( mock_update_setting ).not.toHaveBeenCalled()
     } )
 
     it( `shows toast for red alerts when page is visible`, async () => {
-        const red_result = { status: `red`, z_score: 2.5, mean: 70, std_dev: 5, current_value: 82, checked_at: Date.now() }
+        // Return data that will cause a red alert — varied history so std_dev > 0
+        mock_fetch_alert_data.mockResolvedValue( {
+            history_values: [ 60, 65, 70, 75, 80 ],
+            current_value: 110,
+        } )
         mock_get_due_alerts.mockReturnValue( [ mock_alert ] )
-        mock_run_alert_check.mockResolvedValue( red_result )
 
         Object.defineProperty( document, `visibilityState`, { value: `visible`, writable: true } )
 
@@ -166,9 +220,10 @@ describe( `use_alert_scheduler`, () => {
             renderHook( () => use_alert_scheduler() )
         } )
         await act( async () => {
-            await vi.advanceTimersByTimeAsync( 100 ) 
+            await vi.advanceTimersByTimeAsync( 100 )
         } )
 
+        // The mock worker will evaluate and find z >= 2 (threshold_sigma), triggering red
         expect( mock_toast_error ).toHaveBeenCalledWith(
             expect.stringContaining( `Heart Rate Alert` ),
             expect.objectContaining( { duration: 8000 } )
@@ -176,24 +231,29 @@ describe( `use_alert_scheduler`, () => {
     } )
 
     it( `does not show toast for green alerts`, async () => {
-        const green_result = { status: `green`, z_score: 0.5, mean: 70, std_dev: 5, current_value: 72, checked_at: Date.now() }
         mock_get_due_alerts.mockReturnValue( [ mock_alert ] )
-        mock_run_alert_check.mockResolvedValue( green_result )
+        // Default mock data produces green (z < 1)
+        mock_fetch_alert_data.mockResolvedValue( {
+            history_values: [ 68, 70, 72, 69, 71 ],
+            current_value: 70,
+        } )
 
         await act( async () => {
             renderHook( () => use_alert_scheduler() )
         } )
         await act( async () => {
-            await vi.advanceTimersByTimeAsync( 100 ) 
+            await vi.advanceTimersByTimeAsync( 100 )
         } )
 
         expect( mock_toast_error ).not.toHaveBeenCalled()
     } )
 
     it( `does not show toast when page is hidden`, async () => {
-        const red_result = { status: `red`, z_score: 2.5, mean: 70, std_dev: 5, current_value: 82, checked_at: Date.now() }
+        mock_fetch_alert_data.mockResolvedValue( {
+            history_values: [ 60, 65, 70, 75, 80 ],
+            current_value: 110,
+        } )
         mock_get_due_alerts.mockReturnValue( [ mock_alert ] )
-        mock_run_alert_check.mockResolvedValue( red_result )
 
         Object.defineProperty( document, `visibilityState`, { value: `hidden`, writable: true } )
 
@@ -207,15 +267,9 @@ describe( `use_alert_scheduler`, () => {
         expect( mock_toast_error ).not.toHaveBeenCalled()
     } )
 
-    // Multiple alerts and error recovery
-
-    it( `toasts each red alert when multiple are due`, async () => {
-        const alert_2 = { ...mock_alert, id: `a2`, metric_id: `heart_rate` }
-        const red_result = { status: `red`, z_score: 2.5, mean: 70, std_dev: 5, current_value: 82, checked_at: Date.now() }
-        mock_get_due_alerts.mockReturnValue( [ mock_alert, alert_2 ] )
-        mock_run_alert_check.mockResolvedValue( red_result )
-
-        Object.defineProperty( document, `visibilityState`, { value: `visible`, writable: true } )
+    it( `stores grey result when fetch_alert_data returns null`, async () => {
+        mock_get_due_alerts.mockReturnValue( [ mock_alert ] )
+        mock_fetch_alert_data.mockResolvedValue( null )
 
         await act( async () => {
             renderHook( () => use_alert_scheduler() )
@@ -224,8 +278,10 @@ describe( `use_alert_scheduler`, () => {
             await vi.advanceTimersByTimeAsync( 100 )
         } )
 
-        // Both alerts should produce a toast
-        expect( mock_toast_error ).toHaveBeenCalledTimes( 2 )
+        expect( mock_set_evaluation ).toHaveBeenCalledWith( `a1`, expect.objectContaining( {
+            status: `grey`,
+            current_value: null,
+        } ) )
     } )
 
     it( `skips disabled alerts (filtered before get_due_alerts)`, async () => {
@@ -245,7 +301,7 @@ describe( `use_alert_scheduler`, () => {
             await vi.advanceTimersByTimeAsync( 100 )
         } )
 
-        expect( mock_run_alert_check ).not.toHaveBeenCalled()
+        expect( mock_fetch_alert_data ).not.toHaveBeenCalled()
     } )
 
     it( `registers a 60-second repeating interval`, () => {

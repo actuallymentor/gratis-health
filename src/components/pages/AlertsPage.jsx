@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQueryParam, StringParam } from 'use-query-params'
 import styled from 'styled-components'
 import AlertCard from '../molecules/AlertCard.jsx'
 import AlertForm from '../molecules/AlertForm.jsx'
@@ -37,8 +37,8 @@ export default function AlertsPage( { create_mode = false } ) {
     const toggle_alert = use_alert_store( s => s.toggle_alert )
     const remove_alert = use_alert_store( s => s.remove_alert )
 
-    // Track which alert is being edited (null = none)
-    const [ editing_id, set_editing_id ] = useState( null )
+    // Track which alert is being edited via URL query param (?edit=<id>)
+    const [ editing_id, set_editing_id ] = useQueryParam( `edit`, StringParam )
     const editing_alert = editing_id ? alerts.find( a => a.id === editing_id ) : null
 
     return <>
@@ -57,7 +57,7 @@ export default function AlertsPage( { create_mode = false } ) {
         { editing_alert && <div style={ { marginBottom: `var(--space-xl)` } }>
             <AlertForm
                 editing_alert={ editing_alert }
-                on_cancel={ () => set_editing_id( null ) }
+                on_cancel={ () => set_editing_id( undefined ) }
             />
         </div> }
 

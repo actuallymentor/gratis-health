@@ -8,6 +8,17 @@ vi.mock( `react-router-dom`, () => ( {
     useNavigate: () => mock_navigate,
 } ) )
 
+// Mock use-query-params — use useState under the hood for proper re-renders
+import { useState as use_qp_state } from 'react'
+
+vi.mock( `use-query-params`, () => ( {
+    useQueryParam: ( name, type ) => {
+        const [ val, set_val ] = use_qp_state( undefined )
+        return [ val, set_val ]
+    },
+    StringParam: {},
+} ) )
+
 // Alert store mock — configurable per test
 let mock_alerts = []
 let mock_evaluations = {}

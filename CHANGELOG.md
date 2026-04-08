@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0] - 2026-04-08
+
+### Added
+- URL state for alert editing via use-query-params (?edit=<id> deep-linking)
+- Web Worker integration for foreground alert evaluation (offloads computation)
+- fetch_alert_data export in runner module for data/evaluation separation
+
+### Fixed
+- Notification toggle now re-reads permission after prompt (prevents enabling when denied)
+
 ## [0.4.2] - 2026-04-08
 
 ### Added
