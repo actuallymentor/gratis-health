@@ -70,13 +70,11 @@ vi.mock( `mentie`, () => ( {
 } ) )
 
 // Mock Web Worker — stores message handler, simulates evaluate_alert on postMessage
-let mock_worker_instance = null
 const mock_worker_terminate = vi.fn()
 
 class MockWorker {
     constructor() {
         this.handlers = {}
-        mock_worker_instance = this
     }
     addEventListener( type, handler ) {
         this.handlers[ type ] = handler
@@ -102,7 +100,9 @@ class MockWorker {
             }
         }
     }
-    terminate() { mock_worker_terminate() }
+    terminate() {
+        mock_worker_terminate() 
+    }
 }
 
 // Patch global Worker constructor
@@ -110,7 +110,9 @@ globalThis.Worker = MockWorker
 
 // Patch import.meta.url for the Worker URL constructor
 globalThis.URL = class extends URL {
-    constructor( ...args ) { super( ...args ) }
+    constructor( ...args ) {
+        super( ...args ) 
+    }
 }
 
 import { use_alert_scheduler } from './use_alert_scheduler.js'
@@ -122,7 +124,6 @@ describe( `use_alert_scheduler`, () => {
         vi.clearAllMocks()
         vi.useFakeTimers()
         mock_get_due_alerts.mockReturnValue( [] )
-        mock_worker_instance = null
     } )
 
     afterEach( () => {
