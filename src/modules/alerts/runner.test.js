@@ -29,7 +29,7 @@ vi.mock( `../../stores/settings_store.js`, () => ( {
     },
 } ) )
 
-import { run_alert_check } from './runner.js'
+import { run_alert_check, fetch_alert_data } from './runner.js'
 import { get_provider } from '../providers/registry.js'
 import { get_local } from '../storage/local_storage.js'
 import { query_metric_range, get_latest_metric_point } from '../storage/indexed_db.js'
@@ -281,6 +281,113 @@ describe( `run_alert_check`, () => {
 
         await run_alert_check( mock_alert )
         expect( send_notification ).not.toHaveBeenCalled()
+    } )
+
+} )
+
+
+describe( `fetch_alert_data`, () => {
+
+    beforeEach( () => {
+        vi.clearAllMocks()
+        get_provider.mockReturnValue( mock_provider )
+        get_local.mockReturnValue( { oura: { access_token: `valid_token` } } )
+    } )
+
+    it( `returns null when provider is not found`, async () => {
+        get_provider.mockReturnValue( undefined )
+        const result = await fetch_alert_data( mock_alert )
+        expect( result ).toBeNull()
+    } )
+
+    it( `returns null when no access token exists`, async () => {
+        get_local.mockReturnValue( {} )
+        const result = await fetch_alert_data( mock_alert )
+        expect( result ).toBeNull()
+    } )
+
+    it( `returns null when token validation returns invalid`, async () => {
+        mock_provider.validate_token.mockResolvedValue( { valid: false } )
+        const result = await fetch_alert_data( mock_alert )
+        expect( result ).toBeNull()
+    } )
+
+    it( `returns history_values and current_value on success`, async () => {
+        mock_provider.validate_token.mockResolvedValue( { valid: true } )
+        get_latest_metric_point.mockResolvedValue( { timestamp: Date.now() } )
+        query_metric_range.mockResolvedValue( [
+            { value: 40, timestamp: Date.now() - 86_400_000 },
+            { value: 45, timestamp: Date.now() },
+        ] )
+
+        const result = await fetch_alert_data( mock_alert )
+        expect( result ).toEqual( { history_values: [ 40, 45 ], current_value: 45 } )
+    } )
+
+    it( `returns empty history_values and null current_value when no data`, async () => {
+        mock_provider.validate_token.mockResolvedValue( { valid: true } )
+        get_latest_metric_point.mockResolvedValue( { timestamp: Date.now() } )
+        query_metric_range.mockResolvedValue( [] )
+
+        const result = await fetch_alert_data( mock_alert )
+        expect( result ).toEqual( { history_values: [], current_value: null } )
+    } )
+
+    it( `fetches fresh data when latest point is stale`, async () => {
+        mock_provider.validate_token.mockResolvedValue( { valid: true } )
+        get_latest_metric_point.mockResolvedValue( { timestamp: Date.now() - 2 * 86_400_000 } )
+        mock_provider.fetch_metric.mockResolvedValue( [ { provider_id: `oura`, metric_id: `hrv`, timestamp: Date.now(), value: 50 } ] )
+        query_metric_range.mockResolvedValue( [ { value: 50, timestamp: Date.now() } ] )
+
+        await fetch_alert_data( mock_alert )
+        expect( mock_provider.fetch_metric ).toHaveBeenCalled()
+    } )
+
+    it( `skips fetching when latest point is from today`, async () => {
+        mock_provider.validate_token.mockResolvedValue( { valid: true } )
+        get_latest_metric_point.mockResolvedValue( { timestamp: Date.now() } )
+        query_metric_range.mockResolvedValue( [ { value: 50, timestamp: Date.now() } ] )
+
+        await fetch_alert_data( mock_alert )
+        expect( mock_provider.fetch_metric ).not.toHaveBeenCalled()
+    } )
+
+    it( `continues when validate_token throws (network error)`, async () => {
+        mock_provider.validate_token.mockRejectedValue( new Error( `network error` ) )
+        get_latest_metric_point.mockResolvedValue( { timestamp: Date.now() } )
+        query_metric_range.mockResolvedValue( [ { value: 50, timestamp: Date.now() } ] )
+
+        const result = await fetch_alert_data( mock_alert )
+        expect( result ).not.toBeNull()
+        expect( result.history_values ).toEqual( [ 50 ] )
+    } )
+
+    it( `skips token validation when provider has no validate_token`, async () => {
+        get_provider.mockReturnValue( { ...mock_provider, validate_token: undefined } )
+        get_latest_metric_point.mockResolvedValue( { timestamp: Date.now() } )
+        query_metric_range.mockResolvedValue( [ { value: 42, timestamp: Date.now() } ] )
+
+        const result = await fetch_alert_data( mock_alert )
+        expect( result ).toEqual( { history_values: [ 42 ], current_value: 42 } )
+    } )
+
+    it( `returns null when providers_data is null`, async () => {
+        get_local.mockReturnValue( null )
+        const result = await fetch_alert_data( mock_alert )
+        expect( result ).toBeNull()
+    } )
+
+    it( `handles current_value of 0 (not null)`, async () => {
+        mock_provider.validate_token.mockResolvedValue( { valid: true } )
+        get_latest_metric_point.mockResolvedValue( { timestamp: Date.now() } )
+        query_metric_range.mockResolvedValue( [
+            { value: 50, timestamp: Date.now() - 86_400_000 },
+            { value: 0, timestamp: Date.now() },
+        ] )
+
+        const result = await fetch_alert_data( mock_alert )
+        expect( result.current_value ).toBe( 0 )
+        expect( result.history_values ).toEqual( [ 50, 0 ] )
     } )
 
 } )

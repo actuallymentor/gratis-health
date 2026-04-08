@@ -131,4 +131,36 @@ describe( `SettingsPage`, () => {
         expect( mock_update_setting ).not.toHaveBeenCalled()
     } )
 
+    it( `does not enable notifications when user denies the permission prompt`, async () => {
+        mock_notifications_enabled = false
+        // Permission starts as "default", prompt will be shown
+        mock_get_permission
+            .mockReturnValueOnce( `granted` )   // render-time read
+            .mockReturnValueOnce( `default` )   // first read in toggle_notifications
+            .mockReturnValueOnce( `denied` )    // re-read after prompt returns
+        mock_request_permission.mockResolvedValue( `denied` )
+
+        render( <SettingsPage /> )
+        await fireEvent.click( screen.getByText( `Enable` ) )
+
+        // Should have requested permission then re-read and found "denied"
+        expect( mock_request_permission ).toHaveBeenCalledTimes( 1 )
+        expect( mock_update_setting ).not.toHaveBeenCalled()
+    } )
+
+    it( `enables notifications when user grants the permission prompt`, async () => {
+        mock_notifications_enabled = false
+        mock_get_permission
+            .mockReturnValueOnce( `granted` )   // render-time read
+            .mockReturnValueOnce( `default` )   // first read in toggle_notifications
+            .mockReturnValueOnce( `granted` )   // re-read after prompt returns
+        mock_request_permission.mockResolvedValue( `granted` )
+
+        render( <SettingsPage /> )
+        await fireEvent.click( screen.getByText( `Enable` ) )
+
+        expect( mock_request_permission ).toHaveBeenCalledTimes( 1 )
+        expect( mock_update_setting ).toHaveBeenCalledWith( `notifications_enabled`, true )
+    } )
+
 } )
