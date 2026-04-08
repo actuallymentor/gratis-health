@@ -53,6 +53,7 @@ function DashboardTile( { alert, evaluation } ) {
     return <MetricTile
         metric_label={ metric_def?.label || alert.metric_id }
         provider_name={ metric_def?.provider_name || alert.provider_id }
+        provider_icon={ metric_def?.provider_icon }
         unit={ metric_def?.unit || `` }
         current_value={ evaluation?.current_value ?? null }
         status={ evaluation?.status || `grey` }
@@ -111,8 +112,8 @@ export default function DashboardPage() {
         </>
     }
 
-    // Empty state: provider connected but no alerts
-    if( !active_alerts.length ) {
+    // Empty state: provider connected but no alerts created yet
+    if( !alerts.length ) {
         return <>
             <TokenExpiryBanner />
             <EmptyState
@@ -120,6 +121,19 @@ export default function DashboardPage() {
                 description="Set up alerts to monitor when your biometric values drift outside their normal range."
                 action_label="Create Alert"
                 on_action={ () => navigate( `/alerts/new` ) }
+            />
+        </>
+    }
+
+    // Empty state: alerts exist but none are active (all disabled or no connected provider)
+    if( !active_alerts.length ) {
+        return <>
+            <TokenExpiryBanner />
+            <EmptyState
+                title="No active alerts"
+                description="All your alerts are currently disabled. Enable them in the Alerts page to resume monitoring."
+                action_label="View Alerts"
+                on_action={ () => navigate( `/alerts` ) }
             />
         </>
     }

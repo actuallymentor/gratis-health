@@ -14,6 +14,21 @@ const MetricName = styled.span`
     font-weight: 500;
     font-size: var(--font-size-small);
     color: var(--color-text-muted);
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+`
+
+const ProviderIcon = styled.span`
+    display: inline-flex;
+    width: 18px;
+    height: 18px;
+    color: var(--color-text-muted);
+
+    svg {
+        width: 100%;
+        height: 100%;
+    }
 `
 
 const Value = styled.div`
@@ -53,6 +68,7 @@ const STATUS_COLORS = {
  * @param {Object} props
  * @param {string} props.metric_label - Display name of the metric
  * @param {string} props.provider_name - Display name of the provider
+ * @param {string} [props.provider_icon] - Inline SVG string for the provider icon
  * @param {string} props.unit - Unit of measurement
  * @param {number|null} props.current_value - Current value
  * @param {string} props.status - 'green', 'orange', 'red', or 'grey'
@@ -67,6 +83,7 @@ const STATUS_COLORS = {
 export default function MetricTile( {
     metric_label,
     provider_name,
+    provider_icon,
     unit,
     current_value,
     status = `grey`,
@@ -101,9 +118,12 @@ export default function MetricTile( {
 
     return <Tile status={ status }>
 
-        { /* Metric name and provider */ }
+        { /* Metric name and provider icon */ }
         <Header>
-            <MetricName>{ metric_label }</MetricName>
+            <MetricName>
+                { provider_icon && <ProviderIcon dangerouslySetInnerHTML={ { __html: provider_icon } } /> }
+                { metric_label }
+            </MetricName>
             <Badge>{ provider_name }</Badge>
         </Header>
 

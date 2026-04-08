@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0] - 2026-04-08
+
+### Added
+- Provider icon in dashboard metric tile headers (spec 6.1 compliance)
+- Dynamic Periodic Background Sync minInterval computed from alert check times
+- SW re-registers periodic sync when alerts are created, updated, or deleted
+- "No active alerts" dashboard state when all alerts are disabled
+- AlertsPage test suite (14 tests) covering CRUD, edit mode, and navigation
+- Provider icon tests for MetricTile, registry, and Oura module
+
+### Fixed
+- Dashboard empty state now distinguishes "no alerts" from "all disabled"
+- SW periodic sync minInterval no longer hardcoded to 1 hour (spec 7.2)
+
 ## [0.3.3] - 2026-04-07
 
 ### Added

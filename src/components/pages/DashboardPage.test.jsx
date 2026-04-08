@@ -128,14 +128,25 @@ describe( `DashboardPage`, () => {
         expect( screen.getByText( `HRV (rMSSD)` ) ).toBeTruthy()
     } )
 
-    it( `does not render disabled alerts`, () => {
+    it( `shows "No active alerts" when all alerts are disabled`, () => {
         mock_providers = { oura: { connected: true, access_token: `tok`, expires_at: Date.now() + 86_400_000 } }
         mock_alerts = [
             { id: `a1`, provider_id: `oura`, metric_id: `heart_rate`, enabled: false, threshold_sigma: 2, lookback_days: 7, check_time: `09:00` },
         ]
         render( <DashboardPage /> )
-        // Should show empty state since the only alert is disabled
-        expect( screen.getByText( `Create your first alert` ) ).toBeTruthy()
+        // Should show "No active alerts" — not "Create your first alert" since alerts exist
+        expect( screen.getByText( `No active alerts` ) ).toBeTruthy()
+        expect( screen.getByText( /All your alerts are currently disabled/ ) ).toBeTruthy()
+    } )
+
+    it( `navigates to /alerts when "View Alerts" is clicked from disabled state`, () => {
+        mock_providers = { oura: { connected: true, access_token: `tok`, expires_at: Date.now() + 86_400_000 } }
+        mock_alerts = [
+            { id: `a1`, provider_id: `oura`, metric_id: `heart_rate`, enabled: false, threshold_sigma: 2, lookback_days: 7, check_time: `09:00` },
+        ]
+        render( <DashboardPage /> )
+        fireEvent.click( screen.getByText( `View Alerts` ) )
+        expect( mock_navigate ).toHaveBeenCalledWith( `/alerts` )
     } )
 
     it( `shows expired provider tile with reconnect prompt`, () => {

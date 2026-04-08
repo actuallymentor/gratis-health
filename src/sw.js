@@ -279,7 +279,64 @@ const start_fallback_timer = () => {
     }, 60_000 )
 }
 
-// On activation, check if Periodic Background Sync is supported
+/**
+ * Compute the minimum sync interval based on alert check times.
+ * Returns the smallest gap between any two check_times, clamped to [5min, 1h].
+ * Falls back to 1 hour if fewer than 2 distinct check times exist.
+ */
+const compute_min_interval = ( alerts ) => {
+
+    const ONE_HOUR = 60 * 60 * 1000
+    const FIVE_MIN = 5 * 60 * 1000
+
+    const enabled = alerts.filter( a => a.enabled )
+    if( !enabled.length ) return ONE_HOUR
+
+    // Parse check times to minutes-since-midnight, deduplicate
+    const times = [ ...new Set( enabled.map( a => {
+        const [ h, m ] = a.check_time.split( `:` ).map( Number )
+        return h * 60 + m
+    } ) ) ].sort( ( a, b ) => a - b )
+
+    if( times.length < 2 ) return ONE_HOUR
+
+    // Find smallest gap between consecutive check times (circular — wraps around midnight)
+    let min_gap = 1440 - times[ times.length - 1 ] + times[ 0 ] // wrap-around gap
+    for( let i = 1; i < times.length; i++ ) {
+        min_gap = Math.min( min_gap, times[ i ] - times[ i - 1 ] )
+    }
+
+    // Convert minutes to ms, clamp between 5 min and 1 hour
+    return Math.max( FIVE_MIN, Math.min( min_gap * 60 * 1000, ONE_HOUR ) )
+
+}
+
+/**
+ * Register (or re-register) Periodic Background Sync with a dynamic minInterval,
+ * falling back to setInterval when the API is unavailable.
+ */
+const register_periodic_sync = async () => {
+
+    if( `periodicSync` in self.registration ) {
+        try {
+            const alerts = await load_alerts()
+            const min_interval = compute_min_interval( alerts )
+
+            await self.registration.periodicSync.register( `check-health-alerts`, {
+                minInterval: min_interval,
+            } )
+            console.log( `[SW] Periodic Background Sync registered (minInterval: ${ min_interval }ms)` )
+            return true
+        } catch ( err ) {
+            console.warn( `[SW] Periodic Background Sync not available:`, err.message )
+        }
+    }
+
+    return false
+
+}
+
+// On activation, register sync or fall back to setInterval
 self.addEventListener( `activate`, ( event ) => {
 
     event.waitUntil( ( async () => {
@@ -287,22 +344,13 @@ self.addEventListener( `activate`, ( event ) => {
         // Claim all open clients immediately
         await self.clients.claim()
 
-        // Try to register Periodic Background Sync
-        if( `periodicSync` in self.registration ) {
-            try {
-                await self.registration.periodicSync.register( `check-health-alerts`, {
-                    minInterval: 60 * 60 * 1000, // 1 hour minimum
-                } )
-                console.log( `[SW] Periodic Background Sync registered` )
-                return
-            } catch ( err ) {
-                console.warn( `[SW] Periodic Background Sync not available:`, err.message )
-            }
-        }
+        const synced = await register_periodic_sync()
 
-        // Fallback: use setInterval inside the SW
-        console.log( `[SW] Using setInterval fallback for alert checks` )
-        start_fallback_timer()
+        if( !synced ) {
+            // Fallback: use setInterval inside the SW
+            console.log( `[SW] Using setInterval fallback for alert checks` )
+            start_fallback_timer()
+        }
 
     } )() )
 
@@ -316,6 +364,11 @@ self.addEventListener( `activate`, ( event ) => {
 self.addEventListener( `message`, ( event ) => {
     if( event.data?.type === `CHECK_ALERTS` ) {
         check_alerts_background()
+    }
+
+    // Re-register periodic sync when alerts are updated (new interval may be needed)
+    if( event.data?.type === `ALERTS_UPDATED` ) {
+        register_periodic_sync()
     }
 } )
 

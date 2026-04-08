@@ -104,4 +104,19 @@ describe( `MetricTile`, () => {
         expect( screen.queryByText( `bpm` ) ).toBeNull()
     } )
 
+    it( `renders provider icon SVG when provider_icon is provided`, () => {
+        const icon_svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/></svg>`
+        const { container } = render( <MetricTile { ...base_props } provider_icon={ icon_svg } data_points={ [] } /> )
+        // Should render the SVG inside the icon container
+        const icon_svg_el = container.querySelector( `svg` )
+        expect( icon_svg_el ).toBeTruthy()
+        expect( icon_svg_el.querySelector( `circle` ) ).toBeTruthy()
+    } )
+
+    it( `does not render provider icon when provider_icon is not provided`, () => {
+        const { container } = render( <MetricTile { ...base_props } data_points={ [] } /> )
+        // No SVG should appear (no sparkline, no icon)
+        expect( container.querySelector( `svg` ) ).toBeNull()
+    } )
+
 } )

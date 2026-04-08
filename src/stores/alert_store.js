@@ -33,6 +33,11 @@ const persist_alerts = ( alerts ) => {
     // IndexedDB write is async — fire and forget, errors are logged internally
     save_alerts_to_idb( enriched ).catch( () => {} )
 
+    // Notify service worker so it can re-register periodic sync with updated interval
+    navigator.serviceWorker?.ready?.then( reg => {
+        reg.active?.postMessage( { type: `ALERTS_UPDATED` } )
+    } ).catch( () => {} )
+
 }
 
 /**

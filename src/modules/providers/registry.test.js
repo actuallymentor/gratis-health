@@ -42,13 +42,14 @@ describe( `provider registry`, () => {
             expect( Array.isArray( metrics ) ).toBe( true )
             expect( metrics.length ).toBeGreaterThan( 0 )
 
-            // Every metric should have provider_id and provider_name
+            // Every metric should have provider_id, provider_name, and provider_icon
             metrics.forEach( m => {
                 expect( m ).toHaveProperty( `id` )
                 expect( m ).toHaveProperty( `label` )
                 expect( m ).toHaveProperty( `unit` )
                 expect( m ).toHaveProperty( `provider_id` )
                 expect( m ).toHaveProperty( `provider_name` )
+                expect( m ).toHaveProperty( `provider_icon` )
             } )
         } )
 
@@ -76,10 +77,18 @@ describe( `provider registry`, () => {
 
             expect( oura ).toHaveProperty( `id` )
             expect( oura ).toHaveProperty( `name` )
+            expect( oura ).toHaveProperty( `icon` )
             expect( oura ).toHaveProperty( `metrics` )
             expect( oura ).toHaveProperty( `oauth` )
             expect( oura ).toHaveProperty( `fetch_metric` )
             expect( oura ).toHaveProperty( `validate_token` )
+        } )
+
+        it( `has a valid SVG icon string`, () => {
+            const oura = get_provider( `oura` )
+            expect( typeof oura.icon ).toBe( `string` )
+            expect( oura.icon ).toContain( `<svg` )
+            expect( oura.icon ).toContain( `</svg>` )
         } )
 
         it( `has valid OAuth config`, () => {

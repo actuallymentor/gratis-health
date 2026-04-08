@@ -27,5 +27,6 @@ export const get_all_metrics = () =>
             ...m,
             provider_id: p.id,
             provider_name: p.name,
+            provider_icon: p.icon || null,
         } ) )
     )
