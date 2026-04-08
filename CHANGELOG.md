@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.1] - 2026-04-08
+
+### Added
+- 76 new tests across 9 files (348 total): IndexedDB, use_metrics, use_notification_permission, use_providers, NavBar, EmptyState, Button, Tile, StatusDot
+- IndexedDB module test coverage with fake-indexeddb (store, query, prune, alerts, evaluations, settings)
+
+### Fixed
+- Font fallback stack simplified to match spec (`system-ui, sans-serif` only)
+
 ## [0.4.0] - 2026-04-08
 
 ### Added
